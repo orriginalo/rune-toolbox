@@ -1,0 +1,66 @@
+type FieldBase = {
+  key: string
+  label: string
+  description?: string
+}
+
+export type SettingsField = FieldBase & (
+  | { type: 'text' | 'password'; default: string }
+  | { type: 'number'; default: number }
+  | { type: 'toggle'; default: boolean }
+  | { type: 'list'; default: string[] }
+  | { type: 'select'; display?: 'dropdown' | 'pills'; options: string[]; default: string }
+  | { type: 'path'; mode: 'dir' | 'file'; default: string }
+)
+
+export type SettingValue = string | number | boolean | string[] | null
+export type SettingsValues = Record<string, SettingValue>
+
+export interface ModuleAction {
+  id: string
+  label: string
+  description: string
+  args: string[]
+  style: 'primary' | 'secondary' | 'danger'
+  confirm?: string
+}
+
+export interface ModuleManifest {
+  id: string
+  name: string
+  description: string
+  version: string
+  icon: string
+  banner?: string
+  type: 'utility' | 'service' | 'hybrid'
+  command: string
+  default_args: string[]
+  autostart: boolean
+  ui: string | null
+  actions: ModuleAction[]
+  settings_schema: SettingsField[]
+}
+
+export type Status = { state: 'idle' | 'ok' | 'warn' | 'err'; text: string }
+export type Progress = { percent: number; message: string; running: boolean }
+export type LogLevel = 'INFO' | 'WARN' | 'ERROR'
+export type LogEntry = { time: string; level: LogLevel; message: string }
+
+export interface ModuleState {
+  actionRunning: boolean
+  settings: SettingsValues
+  status: Status
+  running: boolean
+  progress: Progress | null
+  logs: LogEntry[]
+}
+
+export type ModuleEvent = {
+  moduleID: string
+  revision: number
+  kind: string
+  state?: ModuleState
+  log?: LogEntry
+  notification?: { level: string; title: string; body: string }
+}
+export type HubNotification = { id: number; moduleID: string; level: string; title: string; body: string }

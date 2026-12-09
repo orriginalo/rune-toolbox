@@ -1,0 +1,48 @@
+package main
+
+import (
+	"context"
+	"fmt"
+
+	"changeme/internal/modules"
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+// ModuleManager is the desktop API exposed to Vue through generated bindings.
+type ModuleManager struct {
+	core   *modules.Manager
+	app    *application.App
+	window *application.WebviewWindow
+}
+
+func (m *ModuleManager) ServiceStartup(context.Context, application.ServiceOptions) error {
+	_, err := m.core.ScanModules()
+	return err
+}
+func (m *ModuleManager) ServiceShutdown() error                   { return m.core.Shutdown() }
+func (m *ModuleManager) ScanModules() (modules.ScanResult, error) { return m.core.ScanModules() }
+func (m *ModuleManager) SaveConfig(moduleID string, configMap map[string]any) error {
+	return m.core.SaveConfig(moduleID, configMap)
+}
+func (m *ModuleManager) StartService(moduleID string) error { return m.core.StartService(moduleID) }
+func (m *ModuleManager) StopService(moduleID string) error  { return m.core.StopService(moduleID) }
+func (m *ModuleManager) RunAction(moduleID, actionID string) error {
+	return m.core.RunAction(moduleID, actionID)
+}
+func (m *ModuleManager) PickPath(mode string) (string, error) {
+	if mode != "file" && mode != "dir" {
+		return "", fmt.Errorf("unknown picker mode %q", mode)
+	}
+	title := "Выбрать файл"
+	if mode == "dir" {
+		title = "Выбрать папку"
+	}
+	dialog := m.app.Dialog.OpenFile().
+		SetTitle(title).
+		CanChooseDirectories(mode == "dir").
+		CanChooseFiles(mode == "file").
+		AttachToWindow(m.window)
+	return dialog.PromptForSingleSelection()
+}
+
+func (m *ModuleManager) ClearLogs(moduleID string) error { return m.core.ClearLogs(moduleID) }

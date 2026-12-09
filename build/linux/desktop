@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=My Product
+Comment=A rune-toolbox application
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/rune-toolbox.exe %u
+Terminal=false
+Type=Application
+Icon=rune-toolbox.exe
+Categories=Utility;
+StartupWMClass=rune-toolbox.exe
+
+ 

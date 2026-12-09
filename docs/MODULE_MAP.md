@@ -91,7 +91,7 @@
 
 ## PC Control (`modules/pc-control`)
 
-Версия `0.1.0`, тип `service`, запуск `./pc-control.exe`, без `ui` и actions. Основной сценарий: заполнить настройки Toolbox → включить тумблер → `/start` или `/panel` в личном чате с ботом.
+Версия `0.1.1`, тип `service`, запуск `./pc-control.exe`, без `ui` и actions. Основной сценарий: заполнить настройки Toolbox → включить тумблер → `/start` или `/panel` в личном чате с ботом.
 
 Реализованы громкость/±5%/mute, блокировка Windows, скриншот основного монитора. Текущий аудиовыход показан по имени; переключение выходов пока только предусмотрено портом AudioOutputs.
 
@@ -100,6 +100,8 @@
 Слои: `internal/control` (команды/порты) → `internal/app` (авторизация/исполнение), реализации в `internal/platform/windows`, Telegram в `internal/telegram`. `cmd/pc-control/main.go` собирает зависимости. Будущий мобильный транспорт вызывает тот же app.Service после собственной аутентификации. Telegram не является зависимостью core.
 
 Подробная карта файлов: [ARCHITECTURE.md](../../modules/pc-control/docs/ARCHITECTURE.md). Настройка/сборка: [README.md](../../modules/pc-control/README.md). Зафиксированный объём и будущие функции: [PC_CONTROL_PLAN.md](PC_CONTROL_PLAN.md).
+
+Диагностика: ошибка Bot API выводится с кодом и описанием Telegram, токен маскируется. Отказ sendWidget также виден в статусе модуля. HTML проверен официальным QuickJS-harness widget-sandbox, commit `1cde0068daba8437f53eac0b61c395d29b8f89e3`; ошибок нет.
 
 Важное: `config.json` с секретами и `.data/telegram.json` не коммитятся. После правок Go нужно остановить модуль, пересобрать его exe и включить снова. Hub не компилирует установленные модули. При смене HTML открыть новый `/panel`.
 

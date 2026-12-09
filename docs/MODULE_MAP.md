@@ -1,0 +1,118 @@
+# Карта модулей Rune Ecosystem
+
+Проверено по исходникам 10 декабря 2026 года. Это навигатор для работы: сначала выбери нужный участок по карте, затем прочитай только его актуальный код и diff. Карта не заменяет проверку кода перед изменением. После изменения структуры, контрактов или запуска обновляй соответствующий раздел.
+
+## Рабочее пространство и границы
+
+Корень экосистемы: `C:/Users/orriginalo/Documents/Coding/RuneEcosystem`.
+Все пути в таблице ниже отсчитываются от него.
+
+| Путь | Назначение и владелец |
+|---|---|
+| `rune-toolbox/` | Wails-хост: окно, трей, управление процессами, общий UI. Отдельный Git-репозиторий |
+| `modules/tg-relay/` | Самостоятельный Python + Vue модуль. Отдельный Git-репозиторий |
+| `modules/pulse-radar/` | Самостоятельный Python модуль проверки телеметрии и IPC; собственного `.git` при составлении карты нет |
+| `docs/MODULE_SPEC.md` | Общий контракт модулей; находится вне Git-репозитория Toolbox |
+| `docs/DESIGN.md` | Общие правила оформления; находится вне Git-репозитория Toolbox |
+| `rune-toolbox/modules/` | Резервный каталог модулей для dev, сейчас не основной |
+| `rune-toolbox.exe` | Отдельный исполняемый файл в корне экосистемы; изменения исходников сами его не обновляют |
+
+**Где хост ищет модули:** `module_root_dev.go` выбирает соседнюю `../modules`, когда найдены `../docs/MODULE_SPEC.md` и сам каталог модулей; иначе использует `<cwd>/modules`. С build-tag `production` файл `module_root_prod.go` выбирает `modules` рядом с exe. Dev-сборка запускается из `bin/dev` через `wails3 dev`.
+
+**Граница ответственности:** Toolbox читает манифест, управляет процессами и показывает общие вкладки. Специфичная логика Telegram или телеметрии живёт в соответствующем модуле. Общая схема настроек и собственный веб-интерфейс — два доступных способа настройки модуля.
+
+## Toolbox: куда идти за изменением
+
+Все пути этого раздела относительно `rune-toolbox/`.
+
+| Задача | Файлы / точки входа |
+|---|---|
+| Окно, трей, регистрация сервиса и событий | `main.go`, `tray_icon.go`, `frontend/src/desktop.ts` |
+| API между Vue и Go | `modulemanager.go`: `ScanModules`, `SaveConfig`, `StartService`, `StopService`, `RunAction`, `PickPath`, `ClearLogs`, `GetModuleView` |
+| Обнаружение модулей, конфиг, автозапуск, shutdown | `internal/modules/manager.go`: `Manager`, `ScanModules`, `SaveConfig`, `Shutdown`, `readConfig`, `writeConfig` |
+| Поля манифеста, схема настроек и валидация | `internal/modules/types.go`; соответствующие UI-типы — `frontend/src/modules/types.ts` |
+| Команда, аргументы, env, stdout/stderr, завершение | `internal/modules/process.go`: `start`, `readOutput`, `stop`, `moduleEnvironment` |
+| Дерево процессов Windows | `internal/modules/process_windows.go`: Job Object, скрытый приостановленный запуск, attach/resume, остановка дерева |
+| Дерево процессов Unix | `internal/modules/process_unix.go` |
+| IPC, логи, уведомления, ревизии состояния | `internal/modules/events.go`: `consume`, `publishStateLocked`, `logLocked` |
+| URL интерфейса и проверка готовности | `internal/modules/view.go`: `GetModuleView` |
+| Состояние Vue и вызовы Go | `frontend/src/modules/useModuleHub.ts`: `reloadModules`, `perform`, `toggleService`, обработчик `module:event` |
+| Сборка экрана и выбор модуля | `frontend/src/App.vue` |
+| Какие вкладки доступны | `frontend/src/modules/navigation.ts`: `moduleTabs`; отображение — `components/WorkspaceTabs.vue` |
+| Встроенный веб-интерфейс | `frontend/src/components/ModuleView.vue`: ожидание сервера, iframe, передача темы |
+| Действия и подтверждения | `frontend/src/components/ModuleActions.vue` — текст кнопки берётся из `action.label` |
+| Настройки из схемы | `frontend/src/components/ModuleSettings.vue`, `SettingsField.vue`, `ToggleSwitch.vue` |
+| Консоль / шапка / список модулей | `frontend/src/components/ConsolePanel.vue`, `ModuleHeader.vue`, `ModuleSidebar.vue` |
+| Цвета, шрифты, компоновка | `frontend/src/style.css` |
+| Синхронизация версии приложения | `scripts/version.mjs`; источник — `frontend/package.json` |
+
+`frontend/bindings/` генерируется Wails из Go API. Менять исходный Go-контракт и перегенерировать bindings, не поддерживать их вручную.
+
+### Потоки данных
+
+1. `ScanModules` → `manifest.json` + `config.json` → snapshots → `useModuleHub` → список модулей и рабочая область.
+2. Тумблер → `StartService` / `StopService` → `Manager` → дерево процесса. Кнопка действия → `RunAction` → тот же executable с `default_args + action.args`.
+3. Процесс получает cwd модуля, `TOOLBOX_CONFIG` (путь к JSON) и `TOOLBOX_MODULE_DIR`. Обычные строки → консоль; `@@HUB:` JSON → progress/status/notify.
+4. Go отправляет `module:event` с `moduleID` и `revision`. Vue отсекает устаревшие ревизии и буферизует события во время сканирования.
+5. Сохранение формы → `SaveConfig` → JSON; работающий service/hybrid перезапускается.
+6. `ui` → проверка локального HTTP(S)-URL → ожидание доступности → iframe. После загрузки сообщение `rune:theme` передаёт `--color-*` и `--font-*`; модуль сам применяет переменные.
+
+Вкладки: «Интерфейс» при наличии `ui`, «Действия» при непустых actions, «Настройки» при непустой settings_schema, «Консоль» всегда. Для service/hybrid iframe активен при запущенном процессе. Локальные HTML-пути и `file://` не поддерживаются.
+
+## Telegram Relay (`modules/tg-relay`)
+
+На момент проверки: версия `0.1.1`, тип `hybrid`, `ui: http://localhost:8000`, пустая `settings_schema`.
+
+Запуск из манифеста: `uv run --project backend --locked python -u -X utf8 -m relay`. Без флага действия поднимает сервер; действия `--open` и `--check` открывают браузер и проверяют готовность соответственно.
+
+| Участок | Файл относительно модуля |
+|---|---|
+| CLI, резервирование порта 127.0.0.1:8000, Uvicorn, Hub IPC | `backend/relay/__main__.py` |
+| FastAPI, REST `/api/*`, WebSocket `/ws`, локальный доступ, раздача собранного UI, MCP | `backend/relay/api.py` |
+| Оркестрация, белый список, agent/manual, очередь обновлений и журнал | `backend/relay/service.py`: `Relay` |
+| Telegram-соединение, авторизация, прокси | `backend/relay/telegram.py`: `Telegram` |
+| SQLite, настройки и журнал; пути DATA и DIST | `backend/relay/store.py`: `Store` |
+| Типы, сообщения, кнопки, ошибки | `backend/relay/models.py` |
+| MCP-инструменты и аудит вызовов | `backend/relay/mcp.py` |
+| Основной UI, чат, WS/reconnect, диалоги, обработка темы хоста | `frontend/src/App.vue` |
+| Настройки Telegram и прокси | `frontend/src/RelaySettings.vue` |
+| Общая оболочка диалогов | `frontend/src/RelayDialog.vue` |
+| REST-клиент, заголовок X-TG-Relay, клиентские типы | `frontend/src/api.ts` |
+| Самостоятельный стиль / зависимости и команды | `frontend/src/style.css`, `frontend/package.json`, `backend/pyproject.toml` |
+| Подробный сценарий настройки и MCP | `README.md` |
+
+Данные: `.data/relay.sqlite3` (Telegram-сессия, настройки, ключ MCP, белый список, журнал). Каталог можно переопределить через `TG_RELAY_DATA_DIR`. Секреты и содержимое базы в карту не копировать, состояние при правках сохранять.
+
+Два независимых переключателя: тумблер Toolbox управляет процессом; **Agent Active / Paused** внутри Relay управляет доступом MCP. После запуска агент на паузе. Настройки Relay открываются в его собственном интерфейсе, общая форма хоста для него пустая и скрыта.
+
+Известная причина конфликта: отдельно запущенный Relay занимает порт 8000 и принадлежит своему launcher. Toolbox не управляет чужим процессом. Текущий launcher заранее резервирует порт и сообщает конкретную ошибку через IPC; хост сохраняет этот текст при аварийном выходе.
+
+## Пульс-Радар (`modules/pulse-radar`)
+
+На момент проверки: версия `1.0.0`, тип `hybrid`, запуск `uv run main.py`.
+
+- `manifest.json`: действия `ping_sweep`, `scan_heavy`, `ipc_test`, `simulate_crash`; параметры `node_name`, `mood_mode`, `poll_interval`, `ping_hosts`, `scan_dir`, `notify_on_warn`, `webhook_secret`.
+- `main.py`: CLI `main`; без `--action` работает `run_daemon` (RAM/диск и IPC). Действия — функции `action_*`; TCP-пинг — `tcp_ping`; настройки — `load_config`; протокол — `hub_send`, `hub_progress`, `hub_status`, `hub_notify`.
+- `ui/index.html`: отдельный статический экран с анимацией canvas; HTTP-сервер в текущем `main.py` отсутствует.
+- **Нерешённое несоответствие:** `ui` в манифесте равно `./ui/index.html`. Такой источник хост не поддерживает. Для интерфейса потребуется локальный HTTP-сервер и URL в манифесте либо удаление `ui`, если достаточно действий, настроек и консоли. При составлении карты модуль не изменялся.
+
+## Быстрая диагностика
+
+| Симптом | С чего начать |
+|---|---|
+| Нет модуля в списке | Выбранный module root → manifest id совпадает с именем каталога → `ScanResult.issues` → `validateManifest` |
+| Непонятная кнопка действия | `actions[].label/args/style/confirm` → `ModuleActions.vue` → `RunAction` |
+| Нет настроек | Непустая `settings_schema`? Если настройки собственные — открыть интерфейс модуля |
+| Тумблер не запускает службу | Консоль и IPC status → команда/env → занятый порт → дерево процессов |
+| Не грузится интерфейс | Абсолютный loopback HTTP(S)-URL → сервер запущен → ответ GET → `GetModuleView` → iframe |
+| Статус расходится с процессом | `process.go`, `events.go`, `running` против `status`, ревизии событий во Vue |
+| UI изменился только в dev | Проверить, какая копия exe запущена; dev не обновляет корневой production-exe |
+
+## Проверки и актуализация
+
+Из `rune-toolbox/`: `go test ./...`, `go vet ./...`, `npm --prefix frontend run build`, `node scripts/version.mjs --check`.
+Из `modules/tg-relay/`: `uv run --project backend --locked python -m unittest discover -s backend/tests -v`, `npm --prefix frontend run build`.
+
+У `pulse-radar` при проверке отдельного набора тестов не найдено. Его сетевые/файловые действия не запускать автоматически только ради чтения карты.
+
+После правок обновлять владельца логики, пути, точки входа, запуск, порты и известные ограничения. При расхождении карты и кода уточнить карту по коду. Не хранить здесь PID, временные сессии, реальные токены, содержимое config.json или SQLite.

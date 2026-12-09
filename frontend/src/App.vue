@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { FolderOpen, Settings, X } from 'lucide-vue-next'
 import { hideWindow, minimizeWindow } from './desktop'
 import { useModuleHub } from './modules/useModuleHub'
+import { moduleTabs, type ModuleTab } from './modules/navigation'
+import ModuleView from './components/ModuleView.vue'
 import ConsolePanel from './components/ConsolePanel.vue'
 import ModuleActions from './components/ModuleActions.vue'
 import ModuleHeader from './components/ModuleHeader.vue'
@@ -19,22 +21,23 @@ const {
 const selectedId = ref('')
 const selected = computed(() => modules.value.find(({ id }) => id === selectedId.value))
 const state = computed(() => selected.value ? states[selected.value.id] : undefined)
-const tab = ref<'Actions' | 'Settings' | 'Console'>('Actions')
+const tabs = computed(() => moduleTabs(selected.value))
+const tab = ref<ModuleTab>('Console')
 const hubOpen = ref(false)
 const autoScroll = ref(true)
 
 watch(modules, () => {
   if (!modules.value.some(({ id }) => id === selectedId.value)) {
     selectedId.value = modules.value[0]?.id ?? ''
-    tab.value = selected.value?.actions.length ? 'Actions' : 'Settings'
+    tab.value = tabs.value[0] ?? 'Console'
   }
-  if (tab.value === 'Actions' && !selected.value?.actions.length) tab.value = 'Settings'
+  if (!tabs.value.includes(tab.value)) tab.value = tabs.value[0] ?? 'Console'
 })
 
 function selectModule(id: string) {
   if (selectedId.value !== id) {
     selectedId.value = id
-    tab.value = selected.value?.actions.length ? 'Actions' : 'Settings'
+    tab.value = tabs.value[0] ?? 'Console'
   }
   hubOpen.value = false
 }
@@ -89,19 +92,20 @@ async function windowAction(action: () => Promise<void>) {
           <div class="module-masthead" :class="{ 'has-banner': selected.banner }">
             <img v-if="selected.banner" :src="selected.banner" class="module-banner" alt="" aria-hidden="true" />
             <ModuleHeader :module="selected" />
-            <WorkspaceTabs v-model="tab" :has-actions="selected.actions.length > 0">
+            <WorkspaceTabs v-model="tab" :tabs="tabs">
               <div v-if="selected.type !== 'utility'" class="module-control">
                 <span id="service-status" class="service-status" role="status">
                   <span class="status-dot" :data-state="state.status.state" aria-hidden="true"></span>
                   {{ state.status.text }}
                 </span>
-                <ToggleSwitch :model-value="state.running" :label="'Запуск ' + selected.name" :disabled="pending[selected.id]" describedby="service-status" @update:model-value="toggleService(selected.id)" />
+                <ToggleSwitch :model-value="state.running" :label="'Запуск ' + selected.name" :disabled="pending[selected.id]" describedby="service-status" @update:model-value="toggleService(selected.id, $event)" />
               </div>
             </WorkspaceTabs>
           </div>
-          <div class="workspace-scroll" :class="{ 'workspace-console': tab === 'Console' }">
+          <div class="workspace-scroll" :class="{ 'workspace-console': tab === 'Console', 'workspace-view': tab === 'View' }">
             <div :id="'panel-' + tab" :key="selected.id + tab" role="tabpanel" :aria-labelledby="'tab-' + tab" class="workspace-content content-width">
-              <ModuleActions v-if="tab === 'Actions'" :module="selected" :progress="state.progress" :busy="pending[selected.id] || state.actionRunning" @run="runAction(selected, $event)" />
+              <ModuleView v-if="tab === 'View'" :module="selected" :running="state.running" />
+              <ModuleActions v-else-if="tab === 'Actions'" :module="selected" :progress="state.progress" :busy="pending[selected.id] || state.actionRunning" @run="runAction(selected, $event)" />
               <ModuleSettings v-else-if="tab === 'Settings'" v-model="drafts[selected.id]" :fields="selected.settings_schema" :saved="state.settings" :busy="pending[selected.id] || state.actionRunning" :save="() => saveSettings(selected!.id, drafts[selected!.id])" />
               <ConsolePanel v-else v-model="autoScroll" :logs="state.logs" @clear="clearLogs(selected.id)" />
             </div>

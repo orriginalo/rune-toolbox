@@ -46,3 +46,7 @@ func (m *ModuleManager) PickPath(mode string) (string, error) {
 }
 
 func (m *ModuleManager) ClearLogs(moduleID string) error { return m.core.ClearLogs(moduleID) }
+
+func (m *ModuleManager) GetModuleView(ctx context.Context, moduleID string) (modules.ViewInfo, error) {
+	return m.core.GetModuleView(ctx, moduleID)
+}

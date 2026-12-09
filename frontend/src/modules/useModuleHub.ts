@@ -96,8 +96,8 @@ export function useModuleHub() {
   function runAction(module: ModuleManifest, action: ModuleAction) {
     return perform(module.id, () => ModuleManager.RunAction(module.id, action.id))
   }
-  function toggleService(id: string) {
-    return perform(id, () => states[id].running ? ModuleManager.StopService(id) : ModuleManager.StartService(id))
+  function toggleService(id: string, enabled: boolean) {
+    return perform(id, () => enabled ? ModuleManager.StartService(id) : ModuleManager.StopService(id))
   }
   async function saveSettings(id: string, values: SettingsValues) {
     const config = JSON.parse(JSON.stringify(values)) as SettingsValues

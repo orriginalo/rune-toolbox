@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ArchiveRestore, Download, ScanLine, TriangleAlert } from 'lucide-vue-next'
+import { Play, TriangleAlert } from 'lucide-vue-next'
 import type { ModuleAction, ModuleManifest, Progress } from '../modules/types'
 import ModalDialog from './ModalDialog.vue'
 
 defineProps<{ module: ModuleManifest; progress: Progress | null; busy?: boolean }>()
 const emit = defineEmits<{ run: [action: ModuleAction] }>()
 const pending = ref<ModuleAction | null>(null)
-const actionIcons = { primary: Download, secondary: ScanLine, danger: ArchiveRestore }
+const actionIcons = { primary: Play, secondary: Play, danger: TriangleAlert }
 
 function requestAction(action: ModuleAction) {
   if (action.confirm) pending.value = action
@@ -29,11 +29,10 @@ function confirm() {
         <div v-for="action in module.actions" :key="action.id" class="action-row">
           <component :is="actionIcons[action.style]" :size="18" :stroke-width="1.75" aria-hidden="true" class="action-icon" :data-danger="action.style === 'danger'" />
           <div class="action-info">
-            <h3>{{ action.label }}</h3>
             <p>{{ action.description }}</p>
           </div>
           <button type="button" class="control action-button" :class="'control-' + action.style" :disabled="busy" :aria-label="action.label" @click="requestAction(action)">
-            {{ action.style === 'primary' ? 'Запустить' : action.style === 'secondary' ? 'Проверить' : 'Восстановить' }}
+            {{ action.label }}
           </button>
         </div>
       </div>
@@ -53,7 +52,7 @@ function confirm() {
         <button type="button" class="control" autofocus @click="pending = null">Отмена</button>
         <button type="button" class="control control-danger" @click="confirm">
           <TriangleAlert :size="16" :stroke-width="1.75" aria-hidden="true" />
-          Восстановить
+          {{ pending.label }}
         </button>
       </div>
     </ModalDialog>

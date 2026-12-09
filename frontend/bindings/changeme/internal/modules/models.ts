@@ -89,3 +89,8 @@ export interface Status {
     "state": string;
     "text": string;
 }
+
+export interface ViewInfo {
+    "url": string;
+    "ready": boolean;
+}

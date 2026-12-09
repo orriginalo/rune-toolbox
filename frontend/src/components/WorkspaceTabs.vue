@@ -1,26 +1,25 @@
 <script setup lang="ts">
 import { nextTick } from 'vue'
-import { Play, Settings2, Terminal } from 'lucide-vue-next'
+import { PanelsTopLeft, Play, Settings2, Terminal } from 'lucide-vue-next'
+import type { ModuleTab } from '../modules/navigation'
 
-type Tab = 'Actions' | 'Settings' | 'Console'
-const props = defineProps<{ hasActions: boolean }>()
-const selected = defineModel<Tab>({ required: true })
-const icons = { Actions: Play, Settings: Settings2, Console: Terminal }
-const labels = { Actions: 'Действия', Settings: 'Настройки', Console: 'Консоль' }
+const props = defineProps<{ tabs: ModuleTab[] }>()
+const selected = defineModel<ModuleTab>({ required: true })
+const icons = { View: PanelsTopLeft, Actions: Play, Settings: Settings2, Console: Terminal }
+const labels = { View: 'Интерфейс', Actions: 'Действия', Settings: 'Настройки', Console: 'Консоль' }
 
-function moveFocus(event: KeyboardEvent, tab: Tab) {
-  const tabs: Tab[] = props.hasActions ? ['Actions', 'Settings', 'Console'] : ['Settings', 'Console']
-  const index = tabs.indexOf(tab)
+function moveFocus(event: KeyboardEvent, tab: ModuleTab) {
+  const index = props.tabs.indexOf(tab)
   const positions: Record<string, number> = {
-    ArrowLeft: (index + tabs.length - 1) % tabs.length,
-    ArrowRight: (index + 1) % tabs.length,
+    ArrowLeft: (index + props.tabs.length - 1) % props.tabs.length,
+    ArrowRight: (index + 1) % props.tabs.length,
     Home: 0,
-    End: tabs.length - 1,
+    End: props.tabs.length - 1,
   }
   const position = positions[event.key]
   if (position === undefined) return
   event.preventDefault()
-  const next = tabs[position]
+  const next = props.tabs[position]
   selected.value = next
   void nextTick(() => document.getElementById('tab-' + next)?.focus())
 }
@@ -29,26 +28,20 @@ function moveFocus(event: KeyboardEvent, tab: Tab) {
 <template>
   <div class="tabs-border">
     <div class="content-width module-navigation">
-    <div class="workspace-tabs" role="tablist" aria-label="Разделы модуля">
-      <template v-for="tab in (['Actions', 'Settings', 'Console'] as const)" :key="tab">
+      <div class="workspace-tabs" role="tablist" aria-label="Разделы модуля">
         <button
-          v-if="tab !== 'Actions' || hasActions"
-          :id="'tab-' + tab"
-          type="button"
-          role="tab"
-          class="workspace-tab"
+          v-for="tab in tabs" :key="tab" :id="'tab-' + tab"
+          type="button" role="tab" class="workspace-tab"
           :aria-selected="selected === tab"
           :aria-controls="selected === tab ? 'panel-' + tab : undefined"
           :tabindex="selected === tab ? 0 : -1"
-          @click="selected = tab"
-          @keydown="moveFocus($event, tab)"
+          @click="selected = tab" @keydown="moveFocus($event, tab)"
         >
           <component :is="icons[tab]" :size="16" :stroke-width="1.75" aria-hidden="true" />
           {{ labels[tab] }}
         </button>
-      </template>
-    </div>
-    <slot />
+      </div>
+      <slot />
     </div>
   </div>
 </template>

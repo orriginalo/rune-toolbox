@@ -18,6 +18,10 @@ export function ClearLogs(moduleID: string): $CancellablePromise<void> {
     return $Call.ByID(1992334277, moduleID);
 }
 
+export function GetModuleView(moduleID: string): $CancellablePromise<modules$0.ViewInfo> {
+    return $Call.ByID(2431779458, moduleID);
+}
+
 export function PickPath(mode: string): $CancellablePromise<string> {
     return $Call.ByID(3788603179, mode);
 }

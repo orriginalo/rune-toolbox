@@ -20,6 +20,10 @@ func TestModuleWorker(t *testing.T) {
 	}
 	args := os.Args
 	mode := args[len(args)-1]
+	if mode == "failure" {
+		fmt.Println(`@@HUB:{"type":"status","state":"err","text":"Port already in use"}`)
+		os.Exit(1)
+	}
 	if mode == "child" {
 		_ = os.WriteFile("child.pid", []byte(fmt.Sprint(os.Getpid())), 0600)
 		for {
@@ -225,5 +229,24 @@ func TestScanIsolationAndConcurrentCalls(t *testing.T) {
 	group.Wait()
 	if _, err := confinedPath(dir, "../broken/manifest.json"); err == nil {
 		t.Fatal("escaping asset path accepted")
+	}
+}
+
+func TestSpecificFailureStatusSurvivesProcessExit(t *testing.T) {
+	manager, _, _, _ := fixture(t, "utility")
+	manager.records["fixture"].manifest.Actions[0].Args = []string{"failure"}
+	if err := manager.RunAction("fixture", "run"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool {
+		manager.mu.Lock()
+		defer manager.mu.Unlock()
+		return manager.records["fixture"].action == nil
+	})
+	manager.mu.Lock()
+	status := manager.records["fixture"].state.Status
+	manager.mu.Unlock()
+	if status.State != "err" || status.Text != "Port already in use" {
+		t.Fatalf("status was replaced: %+v", status)
 	}
 }

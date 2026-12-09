@@ -133,12 +133,14 @@ func (m *Manager) start(record *record, action *Action) error {
 				record.state.Status = Status{"idle", "Остановлен"}
 			}
 		case err != nil:
-			record.state.Status = Status{"err", "Ошибка выполнения"}
+			if !run.statusReceived || record.state.Status.State != "err" {
+				record.state.Status = Status{"err", "Ошибка выполнения"}
+			}
 			if record.state.Progress != nil {
 				record.state.Progress.Message = "Ошибка выполнения: " + err.Error()
 			}
 			m.logLocked(record, "ERROR", err.Error())
-		case action == nil:
+		case action == nil && (!run.statusReceived || record.state.Status.State != "err"):
 			record.state.Status = Status{"idle", "Остановлен"}
 		case !run.statusReceived:
 			if record.service != nil {

@@ -57,3 +57,11 @@ Take a moment to familiarize yourself with your project structure:
 4. When ready, build your application with `wails3 build`.
 
 Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.
+
+## Rune Toolbox: интерфейс модуля
+
+Если в `manifest.json` задан `ui` с локальным HTTP(S)-адресом, Toolbox показывает вкладку «Интерфейс». Для `service` и `hybrid` сначала включите службу тумблером в шапке; вкладка дождётся готовности сервера. Сейчас поддерживаются localhost и loopback-адреса, относительные HTML-пути пока не подключены.
+
+Вкладка «Настройки» появляется только при непустом `settings_schema`. Модуль с собственным интерфейсом может размещать свои настройки в нём. Кнопки действий используют `actions[].label` из манифеста.
+
+После загрузки iframe получает сообщение `rune:theme` с объектом `variables`, содержащим CSS-переменные `--color-*` и `--font-*`. Модуль может применить их через обработчик `message`, проверяющий `event.source === window.parent`.

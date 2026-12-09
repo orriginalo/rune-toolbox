@@ -12,5 +12,6 @@ export type {
     ScanResult,
     Snapshot,
     State,
-    Status
+    Status,
+    ViewInfo
 } from "./models.js";

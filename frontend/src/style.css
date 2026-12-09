@@ -580,3 +580,10 @@
   @media (max-width: 720px) { .choice-pills { justify-self: start; } }
   @media (prefers-reduced-motion: reduce) { .choice-pill span { transition: none; } }
 }
+@layer components {
+  .workspace-view { display: flex; overflow: hidden; }
+  .workspace-view .workspace-content { display: flex; max-inline-size: none; padding: 0; min-block-size: 0; }
+  .module-view { display: flex; flex: 1; min-inline-size: 0; min-block-size: 0; }
+  .module-frame { inline-size: 100%; block-size: 100%; border: 0; background: var(--color-bg-base); }
+  .action-button { white-space: normal; }
+}

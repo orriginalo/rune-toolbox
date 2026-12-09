@@ -12,6 +12,7 @@
 | Путь | Назначение и владелец |
 |---|---|
 | `rune-toolbox/` | Wails-хост: окно, трей, управление процессами, общий UI. Отдельный Git-репозиторий |
+| `modules/pc-control/` | PC Control: Go service, Telegram Widget, Windows-адаптеры. Отдельный Git-репозиторий |
 | `modules/tg-relay/` | Самостоятельный Python + Vue модуль. Отдельный Git-репозиторий |
 | `docs/MODULE_SPEC.md` | Общий контракт модулей; находится вне Git-репозитория Toolbox |
 | `docs/DESIGN.md` | Общие правила оформления; находится вне Git-репозитория Toolbox |
@@ -88,9 +89,19 @@
 
 Известная причина конфликта: отдельно запущенный Relay занимает порт 8000 и принадлежит своему launcher. Toolbox не управляет чужим процессом. Текущий launcher заранее резервирует порт и сообщает конкретную ошибку через IPC; хост сохраняет этот текст при аварийном выходе.
 
-## Планируемый модуль управления ПК
+## PC Control (`modules/pc-control`)
 
-Предложение по стеку, функциям и Telegram Widgets: [PC_CONTROL_PLAN.md](PC_CONTROL_PLAN.md). Это проект решения для обсуждения; код модуля ещё не создан.
+Версия `0.1.0`, тип `service`, запуск `./pc-control.exe`, без `ui` и actions. Основной сценарий: заполнить настройки Toolbox → включить тумблер → `/start` или `/panel` в личном чате с ботом.
+
+Реализованы громкость/±5%/mute, блокировка Windows, скриншот основного монитора. Текущий аудиовыход показан по имени; переключение выходов пока только предусмотрено портом AudioOutputs.
+
+Настройки: bot_token, owner_id, allow_volume, allow_lock, allow_screenshot, proxy_enabled/type/host/port/username/password. HTTP CONNECT и SOCKS5 поддерживают авторизацию и подключение без неё. Все запросы Bot API, включая фото, используют этот транспорт.
+
+Слои: `internal/control` (команды/порты) → `internal/app` (авторизация/исполнение), реализации в `internal/platform/windows`, Telegram в `internal/telegram`. `cmd/pc-control/main.go` собирает зависимости. Будущий мобильный транспорт вызывает тот же app.Service после собственной аутентификации. Telegram не является зависимостью core.
+
+Подробная карта файлов: [ARCHITECTURE.md](../../modules/pc-control/docs/ARCHITECTURE.md). Настройка/сборка: [README.md](../../modules/pc-control/README.md). Зафиксированный объём и будущие функции: [PC_CONTROL_PLAN.md](PC_CONTROL_PLAN.md).
+
+Важное: `config.json` с секретами и `.data/telegram.json` не коммитятся. После правок Go нужно остановить модуль, пересобрать его exe и включить снова. Hub не компилирует установленные модули. При смене HTML открыть новый `/panel`.
 
 ## Быстрая диагностика
 
@@ -107,6 +118,7 @@
 ## Проверки и актуализация
 
 Из `rune-toolbox/`: `go test ./...`, `go vet ./...`, `npm --prefix frontend run build`, `node scripts/version.mjs --check`.
+Из `modules/pc-control/`: `go test ./...`, `go vet ./...`, `powershell -ExecutionPolicy Bypass -File ./build.ps1`, `./pc-control.exe --diagnose` (read-only).
 Из `modules/tg-relay/`: `uv run --project backend --locked python -m unittest discover -s backend/tests -v`, `npm --prefix frontend run build`.
 
 

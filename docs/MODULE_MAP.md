@@ -156,3 +156,7 @@
 Состояние макета: x/y/width/height/pinned/visible/opacity на модуль. HideAll выключает и открепляет, ResetLayout сбрасывает только координаты/размеры. Старые pins мигрируют с удалением 32px toolbar из высоты; per-window clickThrough больше не применяется. Хоткей, alarms/dedup и .data модулей сохраняются. Обычный static ui остаётся theme-only; overlay.entry получает RuneOverlay. Полный контракт — shared MODULE_SPEC.md.
 
 Проверки: go test ./...; go vet ./...; npm --prefix frontend run build; node scripts/overlay-geometry.test.mjs; version --check. Тесты состояния покрывают миграцию/atomic persistence, режимы, скрытие/закрепление, reset, invalid input, viewport bounds, alarms и dedup. Headless браузер с настоящим Go-сервисом проверил Vue drag/resize → диск, opacity, picker, HUD без chrome/scrim и hide-all. Нативная проверка остановлена физическим Esc пользователя; WinAPI display/click-through/focus и несколько мониторов не считать проверенными браузерным стендом.
+
+## Ярлык меню «Пуск» (0.8.1)
+
+scripts/install-start-menu.ps1: с -Build собирает production в bin/release, обновляет ../rune-toolbox.exe и создаёт пользовательский Programs/Rune Toolbox.lnk через WScript.Shell. TargetPath/IconLocation указывают на production-exe, WorkingDirectory — корень RuneEcosystem. Это сохраняет соседний modules и не зависит от dev-сервера. Без -Build переустанавливает только ярлык; опциональный ExecutablePath задаёт другой путь. Не добавляет автозапуск Windows и не требует elevation.

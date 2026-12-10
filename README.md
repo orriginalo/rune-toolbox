@@ -80,3 +80,15 @@ Happy coding with Wails3! If you encounter any issues or have questions, don't h
 В комплекте «Таймер» и «Заметки»; PC Control показывает авто-карточку службы с проверкой аудио. Ctrl+Enter в заметках сохраняет Markdown в notes_dir. По умолчанию это Documents/RuneNotes. Настройки раскладки хранятся в %APPDATA%/RuneToolbox/overlay_state.json; старый формат отдельных окон переносится автоматически. Черновики и таймер — в .data/overlay.json соответствующего модуля.
 
 Модули используют прежний manifest.overlay: HTML либо quick_toggle/quick_actions. window.RuneOverlay добавляет context.interactive/pinned, чтобы контент реагировал на режим без перезагрузки. Полный контракт — ../docs/MODULE_SPEC.md; карта кода — docs/MODULE_MAP.md. Встроенный установщик не перезаписывает существующие каталоги модулей. Окно HUD не внедряется в игры; отображение поверх exclusive fullscreen не гарантируется.
+
+## Запуск из меню «Пуск»
+
+Ярлык текущего пользователя «Rune Toolbox» запускает production-сборку в корне RuneEcosystem, с её иконкой и рабочей папкой рядом с modules. Vite и wails3 dev для такого запуска не нужны. Нажмите Win и введите Rune Toolbox; ярлык можно закрепить через контекстное меню Windows.
+
+Обновить сборку и создать/восстановить ярлык:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/install-start-menu.ps1 -Build
+```
+
+Скрипт собирает bin/release/rune-toolbox.exe, копирует его в ../rune-toolbox.exe и создаёт Rune Toolbox.lnk в пользовательской папке Programs. Без -Build он только обновляет ярлык существующего exe. Администраторские права не нужны; автозапуск Windows не включается.

@@ -30,7 +30,7 @@
 | Задача | Файлы / точки входа |
 |---|---|
 | Окно, трей, регистрация сервиса и событий | `main.go`, `tray_icon.go`, `frontend/src/desktop.ts`. На Windows включён WebView2CompositionHosting: нативный hit-test всех границ/углов работает и поверх iframe модулей |
-| Иконки приложения и трея | `assets/branding/production/rune-toolbox.svg` — утверждённый мастер A. `build/appicon.png` → Windows ICO / macOS ICNS; `tray_icon.go` встраивает светлый и тёмный монохромные PNG из `assets/branding/production/` |
+| Иконки приложения и трея | `assets/branding/production/rune-toolbox.svg` — утверждённый мастер A. `assets/branding/production/app-icon.svg` — увеличенная компоновка иконки; `build/appicon.png` → Windows ICO / macOS ICNS; `tray_icon.go` встраивает светлый и тёмный монохромные PNG из `assets/branding/production/` |
 | API между Vue и Go | `modulemanager.go`: `ScanModules`, `SaveConfig`, `StartService`, `StopService`, `RunAction`, `PickPath`, `ClearLogs`, `GetModuleView` |
 | Обнаружение модулей, конфиг, автозапуск, shutdown | `internal/modules/manager.go`: `Manager`, `ScanModules`, `SaveConfig`, `Shutdown`, `readConfig`, `writeConfig` |
 | Поля манифеста, схема настроек и валидация | `internal/modules/types.go`; соответствующие UI-типы — `frontend/src/modules/types.ts` |

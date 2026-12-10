@@ -59,6 +59,7 @@ func main() {
 	}
 	tray := app.SystemTray.New()
 	tray.SetIcon(trayIcon())
+	tray.SetDarkModeIcon(trayIconDark())
 	tray.SetTooltip("Rune Toolbox")
 	tray.OnClick(func() {
 		if window.IsVisible() && !window.IsMinimised() {

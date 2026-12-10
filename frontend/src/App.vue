@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { FolderOpen, Maximize, Settings, X } from 'lucide-vue-next'
-import { hideWindow, minimizeWindow } from './desktop'
+import { hideWindow, minimizeWindow, toggleMaximizeWindow } from './desktop'
 import { useModuleHub } from './modules/useModuleHub'
 import { moduleTabs, type ModuleTab } from './modules/navigation'
 import ModuleView from './components/ModuleView.vue'
@@ -59,7 +59,7 @@ async function windowAction(action: () => Promise<void>) {
 
 <template>
   <div class="app-shell" :class="{ 'module-focused': focused }">
-    <Titlebar :focused="focused" :module-name="selected?.name" :status="state?.status" @back="setFocus(false)" @minimize="windowAction(minimizeWindow)" @tray="windowAction(hideWindow)" />
+    <Titlebar :focused="focused" :module-name="selected?.name" :status="state?.status" @back="setFocus(false)" @maximize="windowAction(toggleMaximizeWindow)" @minimize="windowAction(minimizeWindow)" @tray="windowAction(hideWindow)" />
     <div class="app-body">
       <ModuleSidebar
         :inert="focused"

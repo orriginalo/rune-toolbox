@@ -53,7 +53,7 @@ Desktop system utility hub inspired by **Microsoft PowerToys**, **Linear**, and 
 ## 4. Window & Layout Structure
 
 - **Window:** Frameless at creation in Wails. Default size 960x640, minimum 760x520. Resizable from all four edges and all four corners, including next to scrollable content and embedded module iframes. On Windows, use WebView2 composition hosting for native resize-border hit testing.
-- **Titlebar:** 36px high. Rune Toolbox and v0.1.0 appear at the left, with Minimize and Close to Tray controls at the right. The title and remaining free space form the drag region. Window controls use a separate non-draggable region.
+- **Titlebar:** 36px high. Rune Toolbox and v0.1.0 appear at the left, with Minimize, Maximize/Restore and Close to Tray controls at the right. Double-clicking the draggable titlebar area also toggles Maximize/Restore; links and buttons are excluded. Maximization keeps the titlebar and Windows taskbar available. The title and remaining free space form the drag region. Window controls use a separate non-draggable region.
 - **Two-Column Layout:**
   1. **Left Sidebar (220px fixed width):**
      - Scrollable module list starts below the titlebar, with the section label «Модули».

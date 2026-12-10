@@ -4,6 +4,9 @@ import { ModuleManager } from '../bindings/changeme'
 export async function minimizeWindow() {
   await DesktopWindowApi.Minimise()
 }
+export async function toggleMaximizeWindow() {
+  await DesktopWindowApi.ToggleMaximise()
+}
 export async function hideWindow() {
   await DesktopWindowApi.Hide()
 }

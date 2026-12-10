@@ -48,10 +48,16 @@ export interface Manifest {
     "command": string;
     "default_args": string[] | null;
     "autostart": boolean;
-    "ui": string | null;
+    "ui": ModuleUI | null;
     "actions": Action[] | null;
     "settings_schema": Field[] | null;
 }
+
+/**
+ * ModuleUI accepts the original URL string or a static UI descriptor.
+ * URL stays internal; JSON preserves the manifest's string/object representation.
+ */
+export type ModuleUI = any;
 
 export interface Notification {
     "level": string;

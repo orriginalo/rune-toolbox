@@ -38,7 +38,7 @@
 | Дерево процессов Windows | `internal/modules/process_windows.go`: Job Object, скрытый приостановленный запуск, attach/resume, остановка дерева |
 | Дерево процессов Unix | `internal/modules/process_unix.go` |
 | IPC, логи, уведомления, ревизии состояния | `internal/modules/events.go`: `consume`, `publishStateLocked`, `logLocked` |
-| URL интерфейса и проверка готовности | `internal/modules/view.go`: `GetModuleView` |
+| Интерфейс модуля | `internal/modules/ui.go`: string/static JSON-контракт и валидация; `view.go`: `GetModuleView` и URL-readiness; `static_view.go`: отдельный loopback origin на модуль, os.Root для публичной папки, очистка серверов при removal/change/shutdown |
 | Состояние Vue и вызовы Go | `frontend/src/modules/useModuleHub.ts`: `reloadModules`, `perform`, `toggleService`, обработчик `module:event` |
 | Сборка экрана и выбор модуля | `frontend/src/App.vue` |
 | Какие вкладки доступны | `frontend/src/modules/navigation.ts`: `moduleTabs`; отображение — `components/WorkspaceTabs.vue` |
@@ -58,9 +58,9 @@
 3. Процесс получает cwd модуля, `TOOLBOX_CONFIG` (путь к JSON) и `TOOLBOX_MODULE_DIR`. Обычные строки → консоль; `@@HUB:` JSON → progress/status/notify.
 4. Go отправляет `module:event` с `moduleID` и `revision`. Vue отсекает устаревшие ревизии и буферизует события во время сканирования.
 5. Сохранение формы → `SaveConfig` → JSON; работающий service/hybrid перезапускается.
-6. `ui` → проверка локального HTTP(S)-URL → ожидание доступности → iframe. После загрузки сообщение `rune:theme` передаёт `--color-*` и `--font-*`; модуль сам применяет переменные.
+6. `ui` → локальный HTTP(S)-URL с ожиданием сервера или `{type: "static", entry: "ui/index.html"}` с раздачей публичной папки через Toolbox → iframe. После загрузки сообщение `rune:theme` передаёт `--color-*` и `--font-*`; модуль сам применяет переменные.
 
-Вкладки: «Интерфейс» при наличии `ui`, «Действия» при непустых actions, «Настройки» при непустой settings_schema, «Консоль» всегда. Для service/hybrid iframe активен при запущенном процессе. Локальные HTML-пути и `file://` не поддерживаются.
+Вкладки: «Интерфейс» при наличии `ui`, «Действия» при непустых actions, «Настройки» при непустой settings_schema, «Консоль» всегда. Для URL-интерфейса service/hybrid нужен запущенный процесс; статический интерфейс доступен независимо от службы. Голые строки с HTML-путями и `file://` не поддерживаются. Статическая utility без actions/autostart может не иметь command. Статическая раздача не добавляет IPC/API и постоянное хранилище для HTML.
 
 ## Telegram Relay (`modules/tg-relay`)
 
@@ -116,7 +116,7 @@
 | Непонятная кнопка действия | `actions[].label/args/style/confirm` → `ModuleActions.vue` → `RunAction` |
 | Нет настроек | Непустая `settings_schema`? Если настройки собственные — открыть интерфейс модуля |
 | Тумблер не запускает службу | Консоль и IPC status → команда/env → занятый порт → дерево процессов |
-| Не грузится интерфейс | Абсолютный loopback HTTP(S)-URL → сервер запущен → ответ GET → `GetModuleView` → iframe |
+| Не грузится интерфейс | URL: loopback HTTP(S), служба и ответ GET. Static: descriptor → HTML в отдельной публичной папке → относительные assets → `GetModuleView` → iframe; ошибки дают Retry |
 | Статус расходится с процессом | `process.go`, `events.go`, `running` против `status`, ревизии событий во Vue |
 | UI изменился только в dev | Проверить, какая копия exe запущена; dev не обновляет корневой production-exe |
 

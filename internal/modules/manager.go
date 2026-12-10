@@ -25,6 +25,7 @@ type Manager struct {
 	mu         sync.Mutex
 	root       string
 	records    map[string]*record
+	views      map[string]*staticView
 	sequence   uint64
 	closed     bool
 	emit       func(Event)
@@ -38,7 +39,7 @@ func New(root string, emit func(Event)) (*Manager, error) {
 	if err := os.MkdirAll(absolute, 0700); err != nil {
 		return nil, err
 	}
-	return &Manager{root: absolute, records: map[string]*record{}, emit: emit}, nil
+	return &Manager{root: absolute, records: map[string]*record{}, views: map[string]*staticView{}, emit: emit}, nil
 }
 
 // Mutations are serialized, while output readers use only mu.
@@ -114,6 +115,9 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 				restart = manifest.Type != "utility"
 			}
 		}
+		if current != nil && !reflect.DeepEqual(current.manifest.UI, manifest.UI) {
+			m.closeStaticView(manifest.ID)
+		}
 		m.mu.Lock()
 		if current == nil {
 			current = &record{dir: dir, state: State{Status: Status{"idle", "Остановлен"}, Logs: []Log{}}}
@@ -141,6 +145,7 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 		if err := m.stop(record, false); err != nil {
 			return result, err
 		}
+		m.closeStaticView(record.manifest.ID)
 		m.mu.Lock()
 		delete(m.records, record.manifest.ID)
 		m.mu.Unlock()
@@ -271,6 +276,9 @@ func (m *Manager) Shutdown() error {
 	m.operations.Lock()
 	defer m.operations.Unlock()
 	m.closed = true
+	for id := range m.views {
+		m.closeStaticView(id)
+	}
 	m.mu.Lock()
 	records := make([]*record, 0, len(m.records))
 	for _, record := range m.records {

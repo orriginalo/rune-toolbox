@@ -3,7 +3,6 @@ package modules
 import (
 	"context"
 	"fmt"
-	"net"
 	"net/http"
 	"net/url"
 	"time"
@@ -18,22 +17,32 @@ type ViewInfo struct {
 func (m *Manager) GetModuleView(ctx context.Context, id string) (ViewInfo, error) {
 	m.operations.Lock()
 	record, err := m.lookup(id)
-	var source string
-	if err == nil && record.manifest.UI != nil {
-		source = *record.manifest.UI
-	}
-	m.operations.Unlock()
 	if err != nil {
+		m.operations.Unlock()
 		return ViewInfo{}, err
 	}
-	parsed, err := url.Parse(source)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
-		return ViewInfo{}, fmt.Errorf("module UI requires a local HTTP URL")
+	if m.closed {
+		m.operations.Unlock()
+		return ViewInfo{}, fmt.Errorf("module manager is shutting down")
 	}
-	host := parsed.Hostname()
-	ip := net.ParseIP(host)
-	if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-		return ViewInfo{}, fmt.Errorf("module UI must use localhost or a loopback address")
+	ui := record.manifest.UI
+	if ui == nil {
+		m.operations.Unlock()
+		return ViewInfo{}, fmt.Errorf("module has no UI")
+	}
+	if err := ui.validate(); err != nil {
+		m.operations.Unlock()
+		return ViewInfo{}, err
+	}
+	if ui.Type == "static" {
+		defer m.operations.Unlock()
+		return m.staticModuleView(record)
+	}
+	source := ui.URL
+	m.operations.Unlock()
+	parsed, err := url.Parse(source)
+	if err != nil {
+		return ViewInfo{}, err
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {

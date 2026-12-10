@@ -37,7 +37,7 @@ export interface ModuleManifest {
   command: string
   default_args: string[]
   autostart: boolean
-  ui: string | null
+  ui: string | { type: 'static'; entry: string } | null
   actions: ModuleAction[]
   settings_schema: SettingsField[]
 }

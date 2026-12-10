@@ -8,7 +8,8 @@ const props = defineProps<{ module: ModuleManifest; running: boolean }>()
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const source = ref('')
 const error = ref('')
-const active = computed(() => props.module.type === 'utility' || props.running)
+const isStatic = computed(() => typeof props.module.ui === 'object' && props.module.ui?.type === 'static')
+const active = computed(() => isStatic.value || props.module.type === 'utility' || props.running)
 let timer: number | undefined
 let generation = 0
 
@@ -39,13 +40,13 @@ function applyTheme() {
   }
   frame.value.contentWindow.postMessage({ type: 'rune:theme', variables }, new URL(source.value).origin)
 }
-watch([() => props.module.id, active], reload, { immediate: true })
+watch([() => props.module.id, () => JSON.stringify(props.module.ui), active], reload, { immediate: true })
 onScopeDispose(() => { generation++; window.clearTimeout(timer) })
 </script>
 
 <template>
   <div class="module-view">
-    <iframe v-if="source" ref="frame" :src="source" :title="module.name" class="module-frame" allow="clipboard-write" @load="applyTheme"></iframe>
+    <iframe v-if="source" ref="frame" :src="source" :title="module.name" :sandbox="isStatic ? 'allow-scripts allow-same-origin allow-forms allow-downloads' : undefined" class="module-frame" allow="clipboard-write" @load="applyTheme"></iframe>
     <div v-else class="empty-state">
       <PanelsTopLeft :size="24" :stroke-width="1.75" aria-hidden="true" />
       <p role="status">{{ error || (active ? 'Ожидание интерфейса модуля…' : 'Включите службу переключателем в шапке') }}</p>

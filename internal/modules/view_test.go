@@ -23,7 +23,7 @@ func TestModuleViewReadiness(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := server.URL
-	manager.records["view"] = &record{manifest: Manifest{ID: "view", UI: &source}}
+	manager.records["view"] = &record{manifest: Manifest{ID: "view", UI: &ModuleUI{URL: source}}}
 	result, err := manager.GetModuleView(context.Background(), "view")
 	if err != nil || !result.Ready || result.URL != source {
 		t.Fatalf("view: %+v %v", result, err)
@@ -33,7 +33,7 @@ func TestModuleViewReadiness(t *testing.T) {
 	if err != nil || result.Ready {
 		t.Fatalf("unavailable view: %+v %v", result, err)
 	}
-	source = "https://example.com/"
+	manager.records["view"].manifest.UI.URL = "https://example.com/"
 	if _, err := manager.GetModuleView(context.Background(), "view"); err == nil {
 		t.Fatal("non-local UI accepted")
 	}

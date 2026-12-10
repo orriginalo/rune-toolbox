@@ -7,6 +7,7 @@ export type {
     Field,
     Log,
     Manifest,
+    ModuleUI,
     Notification,
     Progress,
     ScanResult,

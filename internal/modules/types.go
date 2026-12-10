@@ -27,19 +27,19 @@ type Field struct {
 	Default     any      `json:"default"`
 }
 type Manifest struct {
-	ID             string   `json:"id"`
-	Name           string   `json:"name"`
-	Description    string   `json:"description"`
-	Version        string   `json:"version"`
-	Icon           string   `json:"icon"`
-	Banner         string   `json:"banner,omitempty"`
-	Type           string   `json:"type"`
-	Command        string   `json:"command"`
-	DefaultArgs    []string `json:"default_args"`
-	Autostart      bool     `json:"autostart"`
-	UI             *string  `json:"ui"`
-	Actions        []Action `json:"actions"`
-	SettingsSchema []Field  `json:"settings_schema"`
+	ID             string    `json:"id"`
+	Name           string    `json:"name"`
+	Description    string    `json:"description"`
+	Version        string    `json:"version"`
+	Icon           string    `json:"icon"`
+	Banner         string    `json:"banner,omitempty"`
+	Type           string    `json:"type"`
+	Command        string    `json:"command"`
+	DefaultArgs    []string  `json:"default_args"`
+	Autostart      bool      `json:"autostart"`
+	UI             *ModuleUI `json:"ui"`
+	Actions        []Action  `json:"actions"`
+	SettingsSchema []Field   `json:"settings_schema"`
 }
 type Status struct {
 	State string `json:"state"`
@@ -90,11 +90,19 @@ type Event struct {
 var validID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
 func validateManifest(m *Manifest) error {
-	if !validID.MatchString(m.ID) || m.Name == "" || m.Command == "" {
-		return fmt.Errorf("manifest requires a valid id, name and command")
+	if !validID.MatchString(m.ID) || m.Name == "" {
+		return fmt.Errorf("manifest requires a valid id and name")
 	}
 	if m.Type != "utility" && m.Type != "service" && m.Type != "hybrid" {
 		return fmt.Errorf("unknown module type %q", m.Type)
+	}
+	if m.UI != nil {
+		if err := m.UI.validate(); err != nil {
+			return err
+		}
+	}
+	if m.Command == "" && (m.Type != "utility" || m.UI == nil || m.UI.Type != "static" || len(m.Actions) != 0 || m.Autostart) {
+		return fmt.Errorf("command is required except for a static utility without actions or autostart")
 	}
 	if m.Actions == nil {
 		m.Actions = []Action{}

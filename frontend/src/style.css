@@ -107,6 +107,8 @@
   }
   .titlebar-author {
     --wails-draggable: no-drag;
+    position: relative;
+    inset-block-start: -2px;
     display: inline-flex;
     align-items: center;
     min-block-size: 24px;

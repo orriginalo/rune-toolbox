@@ -96,6 +96,24 @@
     color: var(--color-text-secondary);
     font-size: 12px;
   }
+  .titlebar-brand { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .titlebar-author {
+    --wails-draggable: no-drag;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 24px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    text-decoration: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-normal) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+  }
+  .titlebar-brand:hover .titlebar-author,
+  .titlebar-brand:focus-within .titlebar-author { opacity: 1; pointer-events: auto; }
+  .titlebar-author:hover { color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .titlebar-author { transition: none; } }
   .titlebar-name { color: var(--color-text-primary); font-size: 13px; font-weight: 600; }
   .titlebar-controls { display: flex; --wails-draggable: no-drag; }
   .window-button {

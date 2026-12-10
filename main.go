@@ -41,7 +41,9 @@ func main() {
 		Name:  "main",
 		Width: 960, Height: 640,
 		MinWidth: 760, MinHeight: 520,
-		Frameless:        true,
+		Frameless: true,
+		// Let Windows hit-test the full resize border, including over embedded module UIs.
+		Windows:          application.WindowsWindow{WebView2CompositionHosting: true},
 		BackgroundColour: application.NewRGB(14, 14, 17),
 		URL:              "/",
 	})

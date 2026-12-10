@@ -10,15 +10,15 @@ import (
 	"sync"
 )
 
-type Pin struct {
-	ModuleID     string  `json:"moduleId"`
-	Pinned       bool    `json:"pinned"`
-	X            int     `json:"x"`
-	Y            int     `json:"y"`
-	Width        int     `json:"width"`
-	Height       int     `json:"height"`
-	Opacity      float64 `json:"opacity"`
-	ClickThrough bool    `json:"clickThrough"`
+type Widget struct {
+	ModuleID string  `json:"moduleId"`
+	Pinned   bool    `json:"pinned"`
+	Visible  bool    `json:"visible"`
+	X        int     `json:"x"`
+	Y        int     `json:"y"`
+	Width    int     `json:"width"`
+	Height   int     `json:"height"`
+	Opacity  float64 `json:"opacity"`
 }
 type Alarm struct {
 	Surface  string `json:"surface"`
@@ -29,10 +29,11 @@ type Alarm struct {
 	Message  string `json:"message"`
 }
 type State struct {
-	Hotkey    string           `json:"hotkey"`
-	Pins      map[string]Pin   `json:"pins"`
-	Alarms    map[string]Alarm `json:"alarms"`
-	Delivered map[string]int64 `json:"delivered"`
+	SchemaVersion int               `json:"schemaVersion"`
+	Hotkey        string            `json:"hotkey"`
+	Widgets       map[string]Widget `json:"widgets"`
+	Alarms        map[string]Alarm  `json:"alarms"`
+	Delivered     map[string]int64  `json:"delivered"`
 }
 type Store struct {
 	mu    sync.Mutex
@@ -47,21 +48,40 @@ func clone[T any](v T) T {
 	return result
 }
 func Open(path string) (*Store, error) {
-	s := &Store{path: path, state: State{Hotkey: "Ctrl+Shift+R", Pins: map[string]Pin{}, Alarms: map[string]Alarm{}, Delivered: map[string]int64{}}}
+	s := &Store{path: path, state: State{SchemaVersion: 2, Hotkey: "Ctrl+Shift+R", Widgets: map[string]Widget{}, Alarms: map[string]Alarm{}, Delivered: map[string]int64{}}}
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 	if err == nil {
+		var legacy struct {
+			SchemaVersion int               `json:"schemaVersion"`
+			Pins          map[string]Widget `json:"pins"`
+		}
+		if err = json.Unmarshal(data, &legacy); err != nil {
+			return nil, fmt.Errorf("invalid overlay state: %w", err)
+		}
 		if err = json.Unmarshal(data, &s.state); err != nil {
 			return nil, fmt.Errorf("invalid overlay state: %w", err)
 		}
+		if s.state.Widgets == nil {
+			s.state.Widgets = map[string]Widget{}
+		}
+		if legacy.SchemaVersion < 2 {
+			for id, p := range legacy.Pins {
+				p.ModuleID = id
+				p.Visible = p.Pinned
+				p.Height = max(100, p.Height-32)
+				s.state.Widgets[id] = p
+			}
+		}
 	}
+	s.state.SchemaVersion = 2
 	if s.state.Hotkey == "" {
 		s.state.Hotkey = "Ctrl+Shift+R"
 	}
-	if s.state.Pins == nil {
-		s.state.Pins = map[string]Pin{}
+	if s.state.Widgets == nil {
+		s.state.Widgets = map[string]Widget{}
 	}
 	if s.state.Alarms == nil {
 		s.state.Alarms = map[string]Alarm{}
@@ -69,14 +89,14 @@ func Open(path string) (*Store, error) {
 	if s.state.Delivered == nil {
 		s.state.Delivered = map[string]int64{}
 	}
-	for id, p := range s.state.Pins {
+	for id, p := range s.state.Widgets {
 		p.ModuleID = id
 		p.Width = max(180, min(1600, p.Width))
 		p.Height = max(100, min(1200, p.Height))
 		if math.IsNaN(p.Opacity) || p.Opacity < .3 || p.Opacity > 1 {
 			p.Opacity = 1
 		}
-		s.state.Pins[id] = p
+		s.state.Widgets[id] = p
 	}
 	return s, nil
 }

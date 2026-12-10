@@ -133,23 +133,26 @@
 
 После правок обновлять владельца логики, пути, точки входа, запуск, порты и известные ограничения. При расхождении карты и кода уточнить карту по коду. Не хранить здесь PID, временные сессии, реальные токены, содержимое config.json или SQLite.
 
-## Overlay (Toolbox 0.7.0)
+## Overlay HUD (Toolbox 0.8.0)
 
 | Ответственность | Файлы |
 |---|---|
-| Второе окно, хоткей Ctrl+Shift+R, pins, blur/Escape, bridge RPC и уведомления | overlay_service.go; регистрация сервиса и tray Open Overlay — main.go |
-| Windows HWND, opacity и временный click-through | overlay_native_windows.go; на других платформах overlay_native_other.go имеет только fallback кликов |
-| Атомарные preferences, pins/alarms/dedup | internal/overlay/store.go, %APPDATA%/RuneToolbox/overlay_state.json |
+| Единственное прозрачное окно, монитор, хоткей Ctrl+Shift+R, interactive/HUD, команды макета | overlay_service.go; регистрация сервиса/tray — main.go |
+| RPC моста, core-backed alarms и dedup уведомлений | overlay_bridge.go |
+| Windows HWND, WS_EX_LAYERED/TRANSPARENT/NOACTIVATE, возврат фокуса и выбор монитора | overlay_native_windows.go; другие платформы — overlay_native_other.go |
+| Preferences v2, миграция pins → widgets, атомарное сохранение | internal/overlay/store.go, %APPDATA%/RuneToolbox/overlay_state.json |
+| Координаты относительно монитора, дефолтная раскладка, clamp и политика видимости | internal/overlay/layout.go |
 | Манифест overlay, тип widget, ограничения | internal/modules/types.go |
-| Раздача HTML, инжекция CSS/JS, данные, сохранение заметок, action payload | internal/modules/overlay.go, overlay_bridge.js, overlay-fonts; static_view.go использует отдельный overlay origin и namespace overlay:ID |
-| Первый запуск встроенных UI-only модулей | bundled_modules.go, bundled-modules/rune-timer и rune-notes; копирование в module root только при отсутствии каталога |
-| Отдельная Vue-поверхность | main.ts → overlay/OverlayRoot.vue по query surface=overlay или pinned&module=ID |
-| UI авто-карточки и custom iframe | overlay/ModuleOverlay.vue, WidgetFrame.vue; source/origin checks и опасные действия с подтверждением |
-| Управление хоткеем | overlay/OverlaySettings.vue, встроен в настройки хаба |
-| Дизайн | overlay/overlay.css, shared DESIGN.md раздел Rune Overlay |
+| Раздача HTML, инжекция CSS/bridge, widget data, notes files, action payload | internal/modules/overlay.go, overlay_bridge.js, overlay-fonts; static_view.go использует origin namespace overlay:ID |
+| Каталог для HUD без повторного сканирования | Manager.OverlayManifests; RefreshWidgets синхронизирует раскладку после ScanModules |
+| Первичная установка UI-only модулей | bundled_modules.go, bundled-modules/rune-timer (0.1.0) и rune-notes (0.1.1); только отсутствующие каталоги |
+| Vue-поверхность и toolbar/picker | main.ts → overlay/OverlayRoot.vue по surface=overlay; surface=pinned больше не используется |
+| Свободный виджет: host controls, pointer capture, 8 resize-ручек, keyboard | overlay/HudWidget.vue; геометрия — geometry.ts |
+| Авто-карточка и custom iframe | overlay/ModuleOverlay.vue, WidgetFrame.vue; source/origin checks и подтверждение опасных действий |
+| Хоткей и стиль | overlay/OverlaySettings.vue, overlay.css; shared DESIGN.md раздел HUD canvas |
 
-Обычный static ui остаётся theme-only; overlay.entry дополнительно получает RuneOverlay. Widget без command не запускает процесс и не участвует в autostart. runAction передаёт ограниченный JSON в TOOLBOX_PAYLOAD. get/setSetting: config schema через SaveConfig; произвольные ключи — .data/overlay.json. Файлы сохраняются только в папку, заданную path/dir настройкой. См. полный API в shared MODULE_SPEC.md.
+Нативных окон на каждый pin больше нет. Snapshot: interactive, visible, widgets. Политика видимости окна: interactive || есть visible && pinned. HUD всегда пропускает клики целиком; opacity отдельных виджетов — CSS. Манифесты и JS-методы модулей сохранены, bridge context дополнен interactive/pinned. Смена режима не пересоздаёт iframe. Focus loss не закрывает редактор; Esc/хоткей/кнопка закрытия переводят в HUD.
 
-Таймер UI-only0.1.0: wall-clock deadline, синхронизация состояния между iframe, core alarm с восстановлением и dedup уведомлений. Заметки UI-only0.1.0: durable scratchpad на каждый ввод, Ctrl+Enter в notes_dir, очистка только после успешной записи. Установленные копии лежат ../modules/rune-timer и rune-notes; исходники выпуска — bundled-modules. Bootstrap не обновляет уже установленную копию.
+Состояние макета: x/y/width/height/pinned/visible/opacity на модуль. HideAll выключает и открепляет, ResetLayout сбрасывает только координаты/размеры. Старые pins мигрируют с удалением 32px toolbar из высоты; per-window clickThrough больше не применяется. Хоткей, alarms/dedup и .data модулей сохраняются. Обычный static ui остаётся theme-only; overlay.entry получает RuneOverlay. Полный контракт — shared MODULE_SPEC.md.
 
-Проверки: go test ./... включает descriptor/bridge/files/payload/storage/notifications/alarms/bootstrap. Headless браузерный проход через реальный Go bridge проверил черновик после reload, Markdown, custom timer, compact pinned DOM, pause/reset/notification. Нативная проверка была прервана пользователем Esc: восстановление координат, opacity и click-through требуют отдельной живой проверки. Не считать браузерный pinned DOM проверкой WinAPI.
+Проверки: go test ./...; go vet ./...; npm --prefix frontend run build; node scripts/overlay-geometry.test.mjs; version --check. Тесты состояния покрывают миграцию/atomic persistence, режимы, скрытие/закрепление, reset, invalid input, viewport bounds, alarms и dedup. Headless браузер с настоящим Go-сервисом проверил Vue drag/resize → диск, opacity, picker, HUD без chrome/scrim и hide-all. Нативная проверка остановлена физическим Esc пользователя; WinAPI display/click-through/focus и несколько мониторов не считать проверенными браузерным стендом.

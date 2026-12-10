@@ -8,6 +8,8 @@ const props = defineProps<{
   module: ModuleManifest;
   mode: "overlay" | "pinned" | "workspace";
   visible?: boolean;
+  pinned?: boolean;
+  interactive?: boolean;
 }>();
 const frame = useTemplateRef<HTMLIFrameElement>("frame");
 const source = ref(""),
@@ -36,6 +38,8 @@ function init() {
     type: "rune:overlay:init",
     mode: props.mode,
     visible: props.visible ?? true,
+    pinned: props.pinned ?? props.mode === "pinned",
+    interactive: props.interactive ?? true,
     variables: variables(),
   });
 }
@@ -127,7 +131,7 @@ watch(
   },
   { immediate: true },
 );
-watch(() => props.visible, init);
+watch(() => [props.visible, props.pinned, props.interactive], init);
 onScopeDispose(() => {
   generation++;
   window.removeEventListener("message", message);

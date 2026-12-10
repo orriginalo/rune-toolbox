@@ -14,6 +14,8 @@ const props = defineProps<{
   state: ModuleState;
   mode: "overlay" | "pinned" | "workspace";
   visible?: boolean;
+  pinned?: boolean;
+  interactive?: boolean;
 }>();
 const busy = ref(false),
   error = ref("");
@@ -51,6 +53,8 @@ function run(action: ModuleAction) {
     :module="module"
     :mode="mode"
     :visible="visible"
+    :pinned="pinned"
+    :interactive="interactive"
   />
   <section v-else class="auto-widget">
     <div class="auto-widget-header">

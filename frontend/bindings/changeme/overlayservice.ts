@@ -21,20 +21,46 @@ export function GetView(id: string): $CancellablePromise<modules$0.ViewInfo> {
     return $Call.ByID(2788054594, id);
 }
 
+/**
+ * Hide exits editing; pinned visible widgets remain on the same click-through window.
+ */
 export function Hide(): $CancellablePromise<void> {
     return $Call.ByID(1584582781);
 }
 
-export function Pin(moduleID: string): $CancellablePromise<void> {
-    return $Call.ByID(1537843172, moduleID);
+export function HideAll(): $CancellablePromise<void> {
+    return $Call.ByID(3292577580);
+}
+
+/**
+ * RefreshWidgets reconciles the catalog and clamps layouts when the active monitor changes.
+ */
+export function RefreshWidgets(): $CancellablePromise<void> {
+    return $Call.ByID(2427313297);
+}
+
+export function ResetLayout(): $CancellablePromise<void> {
+    return $Call.ByID(267488534);
+}
+
+export function SaveWidgetLayout(id: string, x: number, y: number, width: number, height: number): $CancellablePromise<void> {
+    return $Call.ByID(466212090, id, x, y, width, height);
 }
 
 export function SetHotkey(value: string): $CancellablePromise<void> {
     return $Call.ByID(641777361, value);
 }
 
-export function SetPinnedOptions(id: string, opacity: number, clickThrough: boolean): $CancellablePromise<void> {
-    return $Call.ByID(1765567421, id, opacity, clickThrough);
+export function SetWidgetOpacity(id: string, opacity: number): $CancellablePromise<void> {
+    return $Call.ByID(2957945224, id, opacity);
+}
+
+export function SetWidgetPinned(id: string, pinned: boolean): $CancellablePromise<void> {
+    return $Call.ByID(370173037, id, pinned);
+}
+
+export function SetWidgetVisible(id: string, visible: boolean): $CancellablePromise<void> {
+    return $Call.ByID(518082999, id, visible);
 }
 
 export function Show(): $CancellablePromise<void> {
@@ -47,8 +73,4 @@ export function Snapshot(): $CancellablePromise<$models.OverlaySnapshot> {
 
 export function Toggle(): $CancellablePromise<void> {
     return $Call.ByID(3568336757);
-}
-
-export function Unpin(id: string): $CancellablePromise<void> {
-    return $Call.ByID(1181642257, id);
 }

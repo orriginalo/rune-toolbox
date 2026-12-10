@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -339,4 +340,18 @@ func (m *Manager) NotifyOverlay(id, title, body string) error {
 		m.emit(Event{ModuleID: id, Revision: revision, Kind: "notify", Notification: &Notification{Level: "info", Title: title, Body: body}})
 	}
 	return nil
+}
+
+// OverlayManifests reads the current catalog without rescanning or restarting modules.
+func (m *Manager) OverlayManifests() []Manifest {
+	m.operations.Lock()
+	defer m.operations.Unlock()
+	result := []Manifest{}
+	for _, r := range m.records {
+		if r.manifest.Overlay != nil {
+			result = append(result, clone(r.manifest))
+		}
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].ID < result[j].ID })
+	return result
 }

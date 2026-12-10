@@ -36,11 +36,17 @@
     const d = e.data;
     if (d?.type === "rune:overlay:init") {
       hostOrigin = e.origin;
-      document.body.dataset.pinned = String(d.mode === "pinned");
+      document.body.dataset.pinned = String(d.pinned ?? d.mode === "pinned");
       for (const [k, v] of Object.entries(d.variables || {}))
         document.documentElement.style.setProperty(k, v);
       release(d);
-      dispatch({ type: "context", mode: d.mode, visible: d.visible });
+      dispatch({
+        type: "context",
+        mode: d.mode,
+        visible: d.visible,
+        interactive: d.interactive,
+        pinned: d.pinned,
+      });
       return;
     }
     if (e.origin !== hostOrigin) return;

@@ -8,6 +8,7 @@ import * as overlay$0 from "./internal/overlay/models.js";
 export interface OverlaySnapshot {
     "hotkey": string;
     "hotkeyError": string;
+    "interactive": boolean;
     "visible": boolean;
-    "pins": { [_ in string]?: overlay$0.Pin } | null;
+    "widgets": { [_ in string]?: overlay$0.Widget } | null;
 }

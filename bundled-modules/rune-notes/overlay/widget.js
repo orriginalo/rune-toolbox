@@ -83,8 +83,13 @@
       event.data?.key === "draft"
     )
       apply(event.data.value);
-    if (event.type === "context" && event.visible && context.mode === "overlay")
+    if (
+      event.type === "context" &&
+      event.visible &&
+      event.interactive !== false &&
+      context.mode === "overlay"
+    )
       text.focus();
   });
-  if (context.visible) text.focus();
+  if (context.visible && context.interactive !== false) text.focus();
 })().catch((error) => (document.body.textContent = String(error)));

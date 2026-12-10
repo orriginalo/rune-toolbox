@@ -8,3 +8,6 @@ func overlayAppearance(window *application.WebviewWindow, opacity float64, click
 	window.SetIgnoreMouseEvents(clickThrough)
 	return nil
 }
+func overlayCaptureFocus() uintptr                                { return 0 }
+func overlayRestoreFocus(_ *application.WebviewWindow, _ uintptr) {}
+func overlayMonitor(app *application.App) *application.Screen     { return app.Screen.GetPrimary() }

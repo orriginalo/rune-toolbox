@@ -3,6 +3,7 @@ package main
 import (
 	"changeme/internal/modules"
 	state "changeme/internal/overlay"
+	"math"
 	"os"
 	"path/filepath"
 	"sync"
@@ -36,6 +37,86 @@ func overlayFixture(t *testing.T) (*OverlayService, <-chan modules.Event) {
 	o := &OverlayService{core: core, store: store, timers: map[string]*time.Timer{}}
 	t.Cleanup(func() { _ = o.ServiceShutdown(); _ = core.Shutdown() })
 	return o, events
+}
+
+func TestHUDTransitionsAndLayoutPersistence(t *testing.T) {
+	o, _ := overlayFixture(t)
+	o.width = 1280
+	o.height = 720
+	if err := o.RefreshWidgets(); err != nil {
+		t.Fatal(err)
+	}
+	if o.Snapshot().Visible {
+		t.Fatal("new HUD should be hidden")
+	}
+	o.Show()
+	if !o.Snapshot().Interactive || !o.Snapshot().Visible {
+		t.Fatal("editor did not open")
+	}
+	if err := o.SetWidgetPinned("rune-timer", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.SaveWidgetLayout("rune-timer", 400, 300, 300, 180); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.SetWidgetOpacity("rune-timer", .55); err != nil {
+		t.Fatal(err)
+	}
+	o.Hide()
+	s := o.Snapshot()
+	if s.Interactive || !s.Visible {
+		t.Fatal("HUD pin did not remain visible")
+	}
+	if err := o.SetWidgetVisible("rune-timer", false); err != nil {
+		t.Fatal(err)
+	}
+	if o.Snapshot().Visible {
+		t.Fatal("disabled pin kept native canvas open")
+	}
+	if err := o.SetWidgetVisible("rune-timer", true); err != nil {
+		t.Fatal(err)
+	}
+	if !o.Snapshot().Visible {
+		t.Fatal("enabled pin not restored")
+	}
+	if err := o.RefreshWidgets(); err != nil {
+		t.Fatal(err)
+	}
+	w := o.Snapshot().Widgets["rune-timer"]
+	if w.X != 400 || w.Y != 300 || w.Width != 300 || w.Height != 180 || w.Opacity != .55 {
+		t.Fatal("layout lost", w)
+	}
+	if err := o.SetWidgetOpacity("rune-timer", math.NaN()); err == nil {
+		t.Fatal("invalid opacity accepted")
+	}
+	if err := o.SaveWidgetLayout("rune-timer", 0, 0, -1, 100); err == nil {
+		t.Fatal("invalid size accepted")
+	}
+	if err := o.SetWidgetVisible("unknown", true); err == nil {
+		t.Fatal("unknown widget accepted")
+	}
+	if err := o.ResetLayout(); err != nil {
+		t.Fatal(err)
+	}
+	w = o.Snapshot().Widgets["rune-timer"]
+	if w.Width != 260 || w.Height != 150 || !w.Pinned || w.Opacity != .55 {
+		t.Fatal("reset changed visibility/options", w)
+	}
+	if err := o.HideAll(); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range o.Snapshot().Widgets {
+		if w.Visible || w.Pinned {
+			t.Fatal("hide all left widget enabled")
+		}
+	}
+	if o.Snapshot().Visible {
+		t.Fatal("empty HUD stayed visible")
+	}
+	o.Toggle()
+	if !o.Snapshot().Interactive {
+		t.Fatal("cannot reopen empty editor")
+	}
 }
 func TestOverlayNotificationsDeduplicate(t *testing.T) {
 	o, events := overlayFixture(t)

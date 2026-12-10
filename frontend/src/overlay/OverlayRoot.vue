@@ -1,32 +1,36 @@
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, ref, watch } from "vue";
+import { computed, onMounted, onScopeDispose, ref } from "vue";
 import { Events } from "@wailsio/runtime";
-import { Pin, PinOff, X, Lock, Unlock, GripVertical } from "lucide-vue-next";
+import { ChevronDown, LayoutGrid, RotateCcw, EyeOff, X } from "lucide-vue-next";
 import { OverlayService } from "../../bindings/changeme";
 import { useModuleHub } from "../modules/useModuleHub";
 import { moduleIcon } from "../modules/icons";
-import ModuleOverlay from "./ModuleOverlay.vue";
+import ToggleSwitch from "../components/ToggleSwitch.vue";
+import HudWidget from "./HudWidget.vue";
+import type { Rect } from "./geometry";
+
 const { modules, states, error, reloadModules } = useModuleHub();
-const isPinned =
-  new URLSearchParams(location.search).get("surface") === "pinned";
-const pinnedID = new URLSearchParams(location.search).get("module") || "";
 const snapshot = ref<Awaited<ReturnType<typeof OverlayService.Snapshot>>>({
   hotkey: "Ctrl+Shift+R",
   hotkeyError: "",
+  interactive: false,
   visible: false,
-  pins: {},
+  widgets: {},
 });
-const available = computed(() => modules.value.filter((m) => m.overlay));
-const selectedID = ref(isPinned ? pinnedID : "");
-const selected = computed(() =>
-  available.value.find((m) => m.id === selectedID.value),
-);
-const pin = computed(() => snapshot.value.pins?.[pinnedID]);
-watch(available, (list) => {
-  if (!selectedID.value || !list.some((m) => m.id === selectedID.value))
-    selectedID.value =
-      list.find((m) => m.id === "rune-timer")?.id || list[0]?.id || "";
-});
+const widgets = computed(() => snapshot.value.widgets ?? {});
+const catalog = computed(() => modules.value.filter((m) => m.overlay));
+const active = ref(""),
+  layers = ref<Record<string, number>>({}),
+  transforming = ref(false),
+  picker = ref<HTMLDetailsElement>();
+let layer = 1,
+  disposed = false;
+function select(id: string) {
+  if (active.value !== id) {
+    active.value = id;
+    layers.value[id] = ++layer;
+  }
+}
 async function perform(fn: () => Promise<unknown>) {
   try {
     await fn();
@@ -34,159 +38,158 @@ async function perform(fn: () => Promise<unknown>) {
     error.value = String(e);
   }
 }
-async function togglePin(id: string) {
-  await perform(() =>
-    snapshot.value.pins?.[id]?.pinned
-      ? OverlayService.Unpin(id)
-      : OverlayService.Pin(id),
+function saveLayout(id: string, rect: Rect) {
+  return perform(() =>
+    OverlayService.SaveWidgetLayout(
+      id,
+      Math.round(rect.x),
+      Math.round(rect.y),
+      Math.round(rect.width),
+      Math.round(rect.height),
+    ),
   );
 }
-async function options(opacity: number, clickThrough: boolean) {
-  await perform(() =>
-    OverlayService.SetPinnedOptions(pinnedID, opacity, clickThrough),
-  );
+async function refresh() {
+  await reloadModules();
+  if (!disposed) await perform(() => OverlayService.RefreshWidgets());
 }
-function escape(e: KeyboardEvent) {
-  if (e.key === "Escape" && !isPinned) {
-    e.preventDefault();
-    OverlayService.Hide();
+function escape(event: KeyboardEvent) {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    if (picker.value) picker.value.open = false;
+    void OverlayService.Hide();
   }
 }
-window.addEventListener("keydown", escape);
+function outside(event: PointerEvent) {
+  if (picker.value && !picker.value.contains(event.target as Node))
+    picker.value.open = false;
+}
 const off = Events.On("overlay:state", ({ data }) => {
+  const opened = data.interactive && !snapshot.value.interactive;
   snapshot.value = data;
-  if (data.visible) void reloadModules();
+  if (!data.interactive && picker.value) picker.value.open = false;
+  if (opened) void refresh();
 });
 onMounted(async () => {
-  snapshot.value = await OverlayService.Snapshot();
+  await perform(async () => {
+    snapshot.value = await OverlayService.Snapshot();
+    await refresh();
+  });
 });
+window.addEventListener("keydown", escape);
+window.addEventListener("pointerdown", outside);
 onScopeDispose(() => {
+  disposed = true;
   off();
   window.removeEventListener("keydown", escape);
+  window.removeEventListener("pointerdown", outside);
 });
 </script>
 <template>
-  <div
-    class="overlay-shell"
-    :class="{ 'pinned-shell': isPinned, 'overlay-open': snapshot.visible }"
+  <main
+    class="hud-canvas"
+    :class="{
+      'is-interactive': snapshot.interactive,
+      'is-transforming': transforming,
+    }"
+    aria-label="Rune Overlay"
   >
-    <header v-if="isPinned" class="pinned-toolbar">
-      <span class="widget-drag" :title="selected?.name"
-        ><GripVertical :size="14" aria-hidden="true" /><span>{{
-          selected?.name
-        }}</span></span
-      ><label class="opacity-control"
-        ><span class="a11y-only">Прозрачность виджета</span
-        ><input
-          type="range"
-          min="0.3"
-          max="1"
-          step="0.05"
-          :value="pin?.opacity || 1"
-          :aria-valuetext="Math.round((pin?.opacity || 1) * 100) + '%'"
-          @change="
-            options(
-              Number(($event.target as HTMLInputElement).value),
-              pin?.clickThrough || false,
-            )
-          " /></label
-      ><button
-        class="widget-button"
-        :aria-label="
-          pin?.clickThrough ? 'Разблокировать клики' : 'Пропускать клики'
-        "
-        :aria-pressed="pin?.clickThrough"
-        @click="options(pin?.opacity || 1, !pin?.clickThrough)"
-      >
-        <Lock v-if="pin?.clickThrough" :size="14" /><Unlock
-          v-else
-          :size="14"
-        /></button
-      ><button
-        class="widget-button"
-        aria-label="Открепить виджет"
-        @click="perform(() => OverlayService.Unpin(pinnedID))"
-      >
-        <X :size="15" />
-      </button>
-    </header>
-    <template v-else>
-      <header class="overlay-header">
-        <span class="widget-drag">Rune Overlay</span
-        ><kbd>{{ snapshot.hotkey.replace("Super+", "Win+") }}</kbd
-        ><button
-          class="widget-button"
-          aria-label="Скрыть оверлей"
-          @click="OverlayService.Hide()"
-        >
-          <X :size="16" />
-        </button>
-      </header>
-    </template>
-    <p v-if="error || snapshot.hotkeyError" class="overlay-error" role="alert">
-      {{ error || snapshot.hotkeyError }}
-    </p>
-    <div class="overlay-body">
-      <nav v-if="!isPinned" class="overlay-nav" aria-label="Виджеты">
-        <div
-          v-for="module in available"
-          :key="module.id"
-          class="overlay-nav-row"
-        >
-          <button
-            class="overlay-nav-item"
-            :aria-current="selectedID === module.id ? 'page' : undefined"
-            @click="selectedID = module.id"
+    <div class="hud-scrim" aria-hidden="true" />
+    <header v-if="snapshot.interactive" class="hud-toolbar">
+      <details ref="picker" class="hud-picker">
+        <summary class="hud-toolbar-button">
+          <LayoutGrid :size="15" aria-hidden="true" />Виджеты<ChevronDown
+            :size="13"
+            aria-hidden="true"
+          />
+        </summary>
+        <div class="hud-picker-list" aria-label="Доступные виджеты">
+          <div
+            v-for="module in catalog"
+            :key="module.id"
+            class="hud-picker-row"
           >
             <component
               :is="moduleIcon(module.icon)"
               :size="16"
               :stroke-width="1.75"
+              aria-hidden="true"
             /><span>{{ module.name }}</span
-            ><span
-              v-if="['service', 'hybrid'].includes(module.type)"
-              class="status-dot"
-              :data-state="states[module.id]?.running ? 'ok' : 'idle'"
-            ></span></button
-          ><button
-            v-if="module.overlay?.pinnable"
-            class="widget-button pin-button"
-            :aria-label="
-              (snapshot.pins?.[module.id]?.pinned
-                ? 'Открепить '
-                : 'Закрепить ') + module.name
-            "
-            :aria-pressed="snapshot.pins?.[module.id]?.pinned || false"
-            @click="togglePin(module.id)"
-          >
-            <PinOff v-if="snapshot.pins?.[module.id]?.pinned" :size="14" /><Pin
-              v-else
-              :size="14"
+            ><ToggleSwitch
+              :model-value="widgets[module.id]?.visible || false"
+              :label="'Показать ' + module.name"
+              @update:model-value="
+                perform(() =>
+                  OverlayService.SetWidgetVisible(module.id, $event),
+                )
+              "
             />
-          </button>
+          </div>
+          <p v-if="!catalog.length" class="overlay-empty">
+            Модули с виджетами пока не установлены
+          </p>
         </div>
-        <p v-if="!available.length" class="overlay-empty">Нет виджетов</p>
-      </nav>
-      <main class="overlay-preview">
-        <div
-          v-for="module in available.filter(
-            (m) => !isPinned || m.id === pinnedID,
-          )"
-          v-show="module.id === selectedID"
-          :key="module.id"
-          class="overlay-widget-host"
-        >
-          <ModuleOverlay
-            v-if="states[module.id]"
-            :module="module"
-            :state="states[module.id]!"
-            :mode="isPinned ? 'pinned' : 'overlay'"
-            :visible="
-              (isPinned || snapshot.visible) && module.id === selectedID
-            "
-          />
-        </div>
-      </main>
-    </div>
-  </div>
+      </details>
+      <span class="hud-toolbar-divider" />
+      <button
+        class="hud-toolbar-button"
+        @click="perform(() => OverlayService.HideAll())"
+      >
+        <EyeOff :size="15" aria-hidden="true" />Скрыть всё
+      </button>
+      <button
+        class="hud-toolbar-button"
+        @click="perform(() => OverlayService.ResetLayout())"
+      >
+        <RotateCcw :size="15" aria-hidden="true" />Сбросить макет
+      </button>
+      <kbd>{{ snapshot.hotkey.replace("Super+", "Win+") }}</kbd>
+      <button
+        class="widget-button"
+        aria-label="Закрыть редактирование HUD"
+        title="Вернуться в HUD · Esc"
+        @click="OverlayService.Hide()"
+      >
+        <X :size="16" aria-hidden="true" />
+      </button>
+    </header>
+    <p
+      v-if="snapshot.interactive && (error || snapshot.hotkeyError)"
+      class="hud-error"
+      role="alert"
+    >
+      {{ error || snapshot.hotkeyError }}
+    </p>
+    <p
+      v-if="
+        snapshot.interactive && !catalog.some((m) => widgets[m.id]?.visible)
+      "
+      class="hud-empty"
+    >
+      Добавьте виджеты через меню «Виджеты»
+    </p>
+    <template v-for="module in catalog" :key="module.id">
+      <HudWidget
+        v-if="widgets[module.id] && states[module.id]"
+        v-show="
+          widgets[module.id]!.visible &&
+          (snapshot.interactive || widgets[module.id]!.pinned)
+        "
+        :module="module"
+        :state="states[module.id]!"
+        :layout="widgets[module.id]!"
+        :interactive="snapshot.interactive"
+        :active="active === module.id"
+        :layer="layers[module.id] || 1"
+        @select="select(module.id)"
+        @transforming="transforming = $event"
+        @geometry="saveLayout(module.id, $event)"
+        @pin="perform(() => OverlayService.SetWidgetPinned(module.id, $event))"
+        @opacity="
+          perform(() => OverlayService.SetWidgetOpacity(module.id, $event))
+        "
+        @hide="perform(() => OverlayService.SetWidgetVisible(module.id, false))"
+      />
+    </template>
+  </main>
 </template>

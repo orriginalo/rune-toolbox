@@ -14,5 +14,5 @@ import OverlayRoot from './overlay/OverlayRoot.vue'
 import './overlay/overlay.css'
 
 const surface = new URLSearchParams(location.search).get('surface')
-if (surface === 'overlay' || surface === 'pinned') document.documentElement.classList.add('overlay-surface')
-createApp(surface === 'overlay' || surface === 'pinned' ? OverlayRoot : App).mount('#app')
+if (surface === 'overlay') document.documentElement.classList.add('overlay-surface')
+createApp(surface === 'overlay' ? OverlayRoot : App).mount('#app')

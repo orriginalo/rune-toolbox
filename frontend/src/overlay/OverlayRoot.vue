@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref } from "vue";
 import { Events } from "@wailsio/runtime";
-import { ChevronDown, LayoutGrid, RotateCcw, EyeOff, X } from "lucide-vue-next";
+import {
+  ChevronDown,
+  LayoutGrid,
+  RotateCcw,
+  EyeOff,
+  Move,
+  X,
+} from "lucide-vue-next";
 import { OverlayService } from "../../bindings/changeme";
 import { useModuleHub } from "../modules/useModuleHub";
 import { moduleIcon } from "../modules/icons";
@@ -19,6 +26,7 @@ const snapshot = ref<Awaited<ReturnType<typeof OverlayService.Snapshot>>>({
 });
 const widgets = computed(() => snapshot.value.widgets ?? {});
 const catalog = computed(() => modules.value.filter((m) => m.overlay));
+const arranging = ref(false);
 const active = ref(""),
   layers = ref<Record<string, number>>({}),
   transforming = ref(false),
@@ -67,6 +75,7 @@ function outside(event: PointerEvent) {
 const off = Events.On("overlay:state", ({ data }) => {
   const opened = data.interactive && !snapshot.value.interactive;
   snapshot.value = data;
+  if (!data.interactive || opened) arranging.value = false;
   if (!data.interactive && picker.value) picker.value.open = false;
   if (opened) void refresh();
 });
@@ -133,6 +142,13 @@ onScopeDispose(() => {
       <span class="hud-toolbar-divider" />
       <button
         class="hud-toolbar-button"
+        :aria-pressed="arranging"
+        @click="arranging = !arranging"
+      >
+        <Move :size="15" aria-hidden="true" />Расстановка
+      </button>
+      <button
+        class="hud-toolbar-button"
         @click="perform(() => OverlayService.HideAll())"
       >
         <EyeOff :size="15" aria-hidden="true" />Скрыть всё
@@ -179,6 +195,7 @@ onScopeDispose(() => {
         :state="states[module.id]!"
         :layout="widgets[module.id]!"
         :interactive="snapshot.interactive"
+        :arranging="arranging"
         :active="active === module.id"
         :layer="layers[module.id] || 1"
         @select="select(module.id)"

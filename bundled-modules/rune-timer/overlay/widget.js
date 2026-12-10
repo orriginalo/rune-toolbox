@@ -179,7 +179,10 @@
       render();
     }
     if (event.type === "notification" && event.key === state.key) {
-      if (event.soundMode === context.mode && sounded !== event.key) {
+      if (
+        event.soundMode === (context.surface || context.mode) &&
+        sounded !== event.key
+      ) {
         sounded = event.key;
         sound();
       }

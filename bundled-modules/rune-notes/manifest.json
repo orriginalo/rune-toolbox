@@ -1,8 +1,8 @@
 {
   "id": "rune-notes",
   "name": "Заметки",
-  "description": "Черновик и сохранение заметок в Markdown",
-  "version": "0.1.1",
+  "description": "Файловый блокнот: записи, поиск и редактирование Markdown",
+  "version": "0.2.0",
   "icon": "notebook-pen",
   "type": "widget",
   "autostart": false,

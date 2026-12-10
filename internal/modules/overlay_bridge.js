@@ -4,6 +4,7 @@
   let serial = 0,
     hostOrigin = "*";
   let release;
+  const context = {};
   const ready = new Promise((r) => (release = r));
   function call(method, args = {}) {
     return ready.then(
@@ -36,13 +37,18 @@
     const d = e.data;
     if (d?.type === "rune:overlay:init") {
       hostOrigin = e.origin;
+      Object.assign(context, d);
+      context.mode =
+        d.mode === "workspace" ? "hub" : d.mode === "pinned" ? "hud" : d.mode;
+      document.body.dataset.mode = context.mode;
       document.body.dataset.pinned = String(d.pinned ?? d.mode === "pinned");
       for (const [k, v] of Object.entries(d.variables || {}))
         document.documentElement.style.setProperty(k, v);
-      release(d);
+      release(context);
       dispatch({
         type: "context",
-        mode: d.mode,
+        mode: context.mode,
+        surface: d.surface,
         visible: d.visible,
         interactive: d.interactive,
         pinned: d.pinned,
@@ -61,11 +67,18 @@
   });
   window.RuneOverlay = Object.freeze({
     ready,
+    get context() {
+      return context;
+    },
     runAction: (actionId, payload) => call("runAction", { actionId, payload }),
     getSetting: (key) => call("getSetting", { key }),
     setSetting: (key, value) => call("setSetting", { key, value }),
-    saveTextFile: (dirPath, filename, content) =>
-      call("saveTextFile", { dirPath, filename, content }),
+    saveTextFile: (dirPath, filename, content, options = {}) =>
+      call("saveTextFile", { dirPath, filename, content, options }),
+    listTextFiles: () => call("listTextFiles"),
+    readTextFile: (filename) => call("readTextFile", { filename }),
+    deleteTextFile: (filename, options = {}) =>
+      call("deleteTextFile", { filename, options }),
     notify: (title, message, key = "") =>
       call("notify", { title, message, key }),
     scheduleNotification: (key, deadline, title, message) =>

@@ -36,7 +36,13 @@ function post(value: unknown) {
 function init() {
   post({
     type: "rune:overlay:init",
-    mode: props.mode,
+    mode:
+      props.mode === "workspace"
+        ? "hub"
+        : props.interactive === false
+          ? "hud"
+          : "overlay",
+    surface: props.mode === "workspace" ? "hub" : "overlay",
     visible: props.visible ?? true,
     pinned: props.pinned ?? props.mode === "pinned",
     interactive: props.interactive ?? true,
@@ -98,7 +104,7 @@ async function message(event: MessageEvent) {
     }
     const value = await OverlayService.Call(props.module.id, data.method, {
       ...(data.args ?? {}),
-      _surface: props.mode,
+      _surface: props.mode === "workspace" ? "hub" : "overlay",
     });
     post({ type: "rune:overlay:result", id: data.id, value });
   } catch (e) {

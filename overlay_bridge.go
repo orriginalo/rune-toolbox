@@ -27,7 +27,21 @@ func (o *OverlayService) Call(id, method string, args map[string]any) (any, erro
 	case "runAction":
 		return nil, o.core.RunOverlayAction(id, str("actionId"), args["payload"])
 	case "saveTextFile":
-		return o.core.SaveOverlayText(id, str("dirPath"), str("filename"), str("content"))
+		options, err := textFileOptions(args["options"])
+		if err != nil {
+			return nil, err
+		}
+		return o.core.SaveOverlayText(id, str("dirPath"), str("filename"), str("content"), options)
+	case "listTextFiles":
+		return o.core.ListOverlayTextFiles(id)
+	case "readTextFile":
+		return o.core.ReadOverlayTextFile(id, str("filename"))
+	case "deleteTextFile":
+		options, err := textFileOptions(args["options"])
+		if err != nil {
+			return nil, err
+		}
+		return nil, o.core.DeleteOverlayTextFile(id, str("filename"), options.ExpectedUpdatedAt)
 	case "notify":
 		return o.deliver(id, str("key"), str("title"), str("message"), str("_surface"))
 	case "scheduleNotification":
@@ -60,6 +74,31 @@ func (o *OverlayService) Call(id, method string, args map[string]any) (any, erro
 	}
 	return nil, errors.New("unknown overlay method")
 }
+func textFileOptions(value any) (modules.TextSaveOptions, error) {
+	var result modules.TextSaveOptions
+	if value == nil {
+		return result, nil
+	}
+	options, ok := value.(map[string]any)
+	if !ok {
+		return result, errors.New("invalid text file options")
+	}
+	if raw, exists := options["overwrite"]; exists {
+		var valid bool
+		result.Overwrite, valid = raw.(bool)
+		if !valid {
+			return result, errors.New("overwrite must be boolean")
+		}
+	}
+	if raw, exists := options["expectedUpdatedAt"]; exists {
+		stamp, valid := raw.(string)
+		if !valid || len(stamp) > 64 {
+			return result, errors.New("invalid expectedUpdatedAt")
+		}
+		result.ExpectedUpdatedAt = &stamp
+	}
+	return result, nil
+}
 func (o *OverlayService) arm(alarm state.Alarm) {
 	key := alarm.ModuleID + ":" + alarm.Key
 	o.mu.Lock()
@@ -73,6 +112,13 @@ func (o *OverlayService) arm(alarm state.Alarm) {
 	o.timers[key] = time.AfterFunc(max(0, time.Until(time.UnixMilli(alarm.Deadline))), func() { _, _ = o.deliver(alarm.ModuleID, alarm.Key, alarm.Title, alarm.Message, alarm.Surface) })
 }
 func (o *OverlayService) deliver(id, key, title, body, surface string) (bool, error) {
+	// Alarms persisted by older hosts used the old presentation names.
+	if surface == "workspace" {
+		surface = "hub"
+	}
+	if surface == "pinned" {
+		surface = "overlay"
+	}
 	if len(title) > 256 || len(body) > 4096 {
 		return false, errors.New("notification too long")
 	}

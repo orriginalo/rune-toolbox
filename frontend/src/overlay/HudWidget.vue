@@ -11,6 +11,7 @@ const props = defineProps<{
   state: ModuleState;
   layout: Widget;
   interactive: boolean;
+  arranging: boolean;
   active: boolean;
   layer: number;
 }>();
@@ -57,13 +58,14 @@ watch(
   { deep: true },
 );
 watch(
-  () => props.interactive,
+  () => props.interactive && props.arranging,
   (value) => {
     if (!value) finish(false);
   },
 );
 function begin(event: PointerEvent, handle: Handle) {
-  if (!props.interactive || event.button !== 0 || gesture) return;
+  if (!props.interactive || !props.arranging || event.button !== 0 || gesture)
+    return;
   event.preventDefault();
   emit("select");
   const target = event.currentTarget as HTMLElement;
@@ -109,6 +111,7 @@ function cancel(event: PointerEvent) {
 function keyboard(event: KeyboardEvent, handle: Handle) {
   if (
     !props.interactive ||
+    !props.arranging ||
     !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
   )
     return;
@@ -144,7 +147,7 @@ onScopeDispose(() => {
   <section
     class="hud-widget"
     :class="{
-      'is-editing': interactive,
+      'is-editing': interactive && arranging,
       'is-active': active,
       'is-transforming': transforming,
     }"
@@ -154,6 +157,7 @@ onScopeDispose(() => {
   >
     <header v-if="interactive" class="hud-widget-controls">
       <button
+        v-if="arranging"
         class="hud-widget-drag"
         :aria-label="'Переместить ' + module.name"
         :title="module.name + ' · стрелки — перемещение, Shift — шаг 10 px'"
@@ -165,6 +169,7 @@ onScopeDispose(() => {
           module.name
         }}</span>
       </button>
+      <span v-else class="hud-widget-label">{{ module.name }}</span>
       <button
         v-if="module.overlay?.pinnable"
         class="widget-button"
@@ -176,6 +181,7 @@ onScopeDispose(() => {
         <Pin :size="14" aria-hidden="true" />
       </button>
       <label
+        v-if="arranging"
         class="hud-opacity"
         :title="'Прозрачность: ' + Math.round(layout.opacity * 100) + '%'"
         ><span class="a11y-only">Прозрачность {{ module.name }}</span
@@ -219,7 +225,7 @@ onScopeDispose(() => {
         :interactive="interactive"
       />
     </div>
-    <template v-if="interactive"
+    <template v-if="interactive && arranging"
       ><button
         v-for="handle in handles"
         :key="handle"

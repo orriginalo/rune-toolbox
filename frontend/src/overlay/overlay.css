@@ -339,3 +339,20 @@
     gap: 6px;
   }
 }
+
+@layer components {
+  .hud-widget-label {
+    flex: 1;
+    min-width: 0;
+    padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--color-text-secondary);
+  }
+  .hud-toolbar-button[aria-pressed="true"] {
+    background: var(--color-accent-subtle);
+    color: var(--color-accent-hover);
+  }
+}

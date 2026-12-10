@@ -309,3 +309,52 @@ Host binding changes at 0.8.0: old native-window Pin/Unpin/SetPinnedOptions are 
 Ordinary topmost desktop windows do not guarantee display over exclusive fullscreen games. This is a desktop HUD, without game-process injection. Window-wide click-through/opacity integration is Windows-specific; other platforms have a basic mouse-event fallback.
 
 First-party rune-timer and rune-notes ship in bundled-modules and are copied into the active modules directory only when their directory does not already exist. Existing user files and settings are never overwritten by the bootstrap installer. Timer uses wall-clock state and a core alarm; Notes uses durable scratchpad storage and Markdown export. Updating installed widget assets is separate from bootstrap; notes 0.1.1 understands the interactive HUD context. Browser localStorage is not the durable store.
+
+## 9. Arrangement and file-backed widgets (Toolbox 0.9.0)
+
+The native overlay/HUD architecture and the Hub Widget tab stay in place. Arrangement is a frontend-only toggle, off by default and reset when leaving/reopening the interactive overlay. Normal interaction shows a minimal name/pin/hide caption; Arrangement additionally enables the dashed outlines, drag, all eight resize handles and opacity control. Passive HUD has no host controls.
+
+### Presentation context
+
+Every custom overlay entry receives the same bridge in all three presentations:
+
+| mode | Meaning |
+|---|---|
+| hub | The existing Widget tab in the main Toolbox window |
+| overlay | The interactive overlay |
+| hud | Passive HUD; content is not interactive |
+
+Before widget initialization and on every context change the bridge sets body.dataset.mode to hub, overlay or hud. RuneOverlay.ready resolves with context; RuneOverlay.context exposes its current updated object. onMessage receives context events. The stable surface field is hub or overlay, independent of presentation changes; use it for owner-specific notifications, not the changing mode. The same iframe remains mounted when switching overlay/hud. Internal legacy workspace/pinned names are normalized; module code should use the three public modes above.
+
+### Text file API
+
+These methods operate only on immediate regular .md/.txt files in the module's approved notes_dir (declared as type:path, mode:dir). No recursive listing, hidden files, path separators, traversal, device names, symlink entries or arbitrary filesystem access. notes_dir is changed only in Toolbox settings. Read/save use UTF-8 and a 1 MiB content limit. An absent directory lists as an empty array. Listing preview is at most 180 characters from the first 4 KiB. updatedAt is UTC RFC3339 with nanoseconds.
+
+```js
+await RuneOverlay.listTextFiles();
+// [{ filename: 'Idea.md', updatedAt: '2026-12-11T00:00:00.000000000Z', preview: '...' }]
+
+const doc = await RuneOverlay.readTextFile('Idea.md');
+// { filename, updatedAt, content }
+
+const dir = await RuneOverlay.getSetting('notes_dir');
+await RuneOverlay.saveTextFile(dir, doc.filename, 'Updated text', {
+  overwrite: true,
+  expectedUpdatedAt: doc.updatedAt
+});
+await RuneOverlay.deleteTextFile(doc.filename, {expectedUpdatedAt: doc.updatedAt});
+```
+
+saveTextFile retains its original three arguments and absolute-path return value. The optional fourth options object enables overwrite:true; default behavior creates a unique suffixed filename on collision. Overwrites write/sync a temporary file inside the approved root and atomically rename it over the destination. Existing symlinks/non-regular entries are rejected. The original generic save method continues to support approved path/dir settings for modules without notes_dir; when notes_dir is declared, saves are restricted to it.
+
+expectedUpdatedAt is optional, recommended for editors. It rejects a stale write/delete with a CONFLICT error if the modification timestamp no longer matches; an empty expectedUpdatedAt requires the destination to be absent. Read the file again after a successful save to obtain its new timestamp. Timestamp checks serialize Toolbox operations; external programs are outside the Toolbox lock, so this is not a transactional filesystem lock against arbitrary external writers.
+
+Saved/deleted files emit a module:event of kind overlay with data {key:'text-files', value:{filename, operation:'save'|'delete'}}. This lets multiple presentations refresh their lists and clean editors. Direct edits from an external program are picked up when reopening/refreshing; there is no filesystem watcher.
+
+### Rune Notes 0.2.0
+
+One overlay/index.html is used in the existing Widget tab, interactive overlay and passive HUD. Hub uses list/search + editor columns; overlay uses a compact select/new row + focused editor; HUD hides all selectors/buttons/toolbars and displays filename heading and plain text through CSS.
+
+The directory is the source of truth; .md and .txt are editable, new notes use .md. Save after 400 ms inactivity, on blur, Ctrl+Enter and when leaving interactive mode. Serial writes keep subsequent typing dirty until persisted. Selection changes flush the old note first. A failed save keeps the editor and recovery text, and a timestamp conflict offers Save copy. Delete is permanent and requires inline confirmation.
+
+notes_selected stores the shared selected filename. notes_recovery_hub and notes_recovery_overlay retain unsaved text per editor surface in module .data/overlay.json. The legacy draft is imported once into a real Markdown file and preserved; notes_file_migration records the import. Search reads full contents on demand with up to four concurrent reads and caches by filename/updatedAt. Changing modes does not remount the iframe or clear text.

@@ -105,7 +105,7 @@ async function windowAction(action: () => Promise<void>) {
               </div>
             </WorkspaceTabs>
           </div>
-          <div class="workspace-scroll" :class="{ 'workspace-console': tab === 'Console', 'workspace-view': tab === 'View' }">
+          <div class="workspace-scroll" :class="{ 'workspace-console': tab === 'Console', 'workspace-view': tab === 'View' || tab === 'Overlay' }">
             <div :id="'panel-' + tab" :key="selected.id + tab" role="tabpanel" :aria-labelledby="'tab-' + tab" class="workspace-content content-width">
               <ModuleOverlay v-if="tab === 'Overlay'" :module="selected" :state="state" mode="workspace" />
               <ModuleView v-else-if="tab === 'View'" :module="selected" :running="state.running" />

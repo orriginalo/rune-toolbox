@@ -5,7 +5,6 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
@@ -244,84 +243,6 @@ func expandOverlayDir(value string) (string, error) {
 		return "", errors.New("notes directory must be absolute")
 	}
 	return filepath.Clean(value), nil
-}
-func (m *Manager) SaveOverlayText(id, dir, name, content string) (string, error) {
-	if len(content) > 1<<20 {
-		return "", errors.New("note exceeds 1 MiB")
-	}
-	if name == "" || strings.ContainsAny(name, "/\\:\x00") || strings.HasPrefix(name, ".") || len(name) > 160 {
-		return "", errors.New("invalid note filename")
-	}
-	ext := strings.ToLower(filepath.Ext(name))
-	if ext != ".md" && ext != ".txt" {
-		return "", errors.New("only .md and .txt are allowed")
-	}
-	m.operations.Lock()
-	r, err := m.lookup(id)
-	if err != nil {
-		m.operations.Unlock()
-		return "", err
-	}
-	if r.manifest.Overlay == nil {
-		m.operations.Unlock()
-		return "", errors.New("module has no overlay")
-	}
-	m.mu.Lock()
-	settings := clone(r.state.Settings)
-	m.mu.Unlock()
-	allowed := false
-	target, err := expandOverlayDir(dir)
-	if err == nil {
-		for _, f := range r.manifest.SettingsSchema {
-			if f.Type == "path" && f.Mode == "dir" {
-				if p, ok := settings[f.Key].(string); ok {
-					approved, e := expandOverlayDir(p)
-					if e == nil && strings.EqualFold(approved, target) {
-						allowed = true
-					}
-				}
-			}
-		}
-	}
-	m.operations.Unlock()
-	if !allowed {
-		return "", errors.New("directory is not approved in module settings")
-	}
-	if err = os.MkdirAll(target, 0700); err != nil {
-		return "", err
-	}
-	root, err := os.OpenRoot(target)
-	if err != nil {
-		return "", err
-	}
-	defer root.Close()
-	for n := 0; n < 100; n++ {
-		filename := name
-		if n > 0 {
-			filename = strings.TrimSuffix(name, ext) + fmt.Sprintf("-%d", n+1) + ext
-		}
-		file, e := root.OpenFile(filename, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-		if errors.Is(e, os.ErrExist) {
-			continue
-		}
-		if e != nil {
-			return "", e
-		}
-		_, e = file.WriteString(content)
-		if e == nil {
-			e = file.Sync()
-		}
-		closeErr := file.Close()
-		if e != nil {
-			_ = root.Remove(filename)
-			return "", e
-		}
-		if closeErr != nil {
-			return "", closeErr
-		}
-		return filepath.Join(target, filename), nil
-	}
-	return "", errors.New("too many notes with this name")
 }
 func (m *Manager) NotifyOverlay(id, title, body string) error {
 	m.operations.Lock()

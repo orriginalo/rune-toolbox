@@ -12,7 +12,7 @@
 | Путь | Назначение и владелец |
 |---|---|
 | `rune-toolbox/` | Wails-хост: окно, трей, управление процессами, общий UI. Отдельный Git-репозиторий |
-| `modules/pc-control/` | PC Control: Go service, Telegram Widget, Windows-адаптеры. Отдельный Git-репозиторий |
+| `modules/pc-control/` | PC Control: Go service, Telegram inline-пульт, Windows-адаптеры. Отдельный Git-репозиторий |
 | `modules/tg-relay/` | Самостоятельный Python + Vue модуль. Отдельный Git-репозиторий |
 | `docs/MODULE_SPEC.md` | Общий контракт модулей; находится вне Git-репозитория Toolbox |
 | `docs/DESIGN.md` | Общие правила оформления; находится вне Git-репозитория Toolbox |
@@ -92,9 +92,9 @@
 
 ## PC Control (`modules/pc-control`)
 
-Версия `0.1.3`, тип `service`, запуск `./pc-control.exe`, без `ui` и actions. Основной сценарий: заполнить настройки Toolbox → включить тумблер → `/start` или `/panel` в личном чате с ботом.
+Версия `0.2.0`, тип `service`, запуск `./pc-control.exe`, без `ui` и actions. Основной сценарий: заполнить настройки Toolbox → включить тумблер → `/start` или `/panel` в личном чате с ботом.
 
-Реализованы громкость/±5%/mute, блокировка Windows, скриншот основного монитора. Текущий аудиовыход показан по имени; переключение выходов пока только предусмотрено портом AudioOutputs.
+Реализованы громкость/±10%/mute, блокировка Windows, скриншот основного монитора. Один текстовый пульт: `/panel` обновляет, `/newpanel` заменяет; `/lock` и `/screen` доступны командами. Фото отправляются отдельно, с кнопками замены через editMessageMedia и удаления. Текущий аудиовыход показан по имени; переключение выходов пока только предусмотрено портом AudioOutputs.
 
 Шапка модуля: `banner.png`, подключена через поле `banner` в манифесте.
 
@@ -106,9 +106,9 @@
 
 Подробная карта файлов: [ARCHITECTURE.md](../../modules/pc-control/docs/ARCHITECTURE.md). Настройка/сборка: [README.md](../../modules/pc-control/README.md). Зафиксированный объём и будущие функции: [PC_CONTROL_PLAN.md](PC_CONTROL_PLAN.md).
 
-Диагностика: ошибка Bot API выводится с кодом и описанием Telegram, токен маскируется. Отказ sendWidget также виден в статусе модуля. HTML проверен официальным QuickJS-harness widget-sandbox, commit `1cde0068daba8437f53eac0b61c395d29b8f89e3`; ошибок нет.
+Диагностика: Bot API выдаёт код и очищенное описание ошибки, токен маскируется. Widgets удалены: `sendMessage` / `editMessageText` / `answerCallbackQuery`, inline callbacks. Startup настраивает callback_query_mode=default и меню команд. Требуется Bot API 10.5+.
 
-Важное: `config.json` с секретами и `.data/telegram.json` не коммитятся. После правок Go нужно остановить модуль, пересобрать его exe и включить снова. Hub не компилирует установленные модули. При смене HTML открыть новый `/panel`.
+Важное: `config.json` с секретами и `.data/telegram.json` не коммитятся. Store хранит offset, один текущий panel_id и последние 32 ID фото под mutex; миграция игнорирует старый массив panels виджетов. После правок Go нужно остановить модуль и пересобрать exe; Hub не компилирует установленные модули. Реальный бот проверяется владельцем, автоматические проверки используют fake OS и локальный Bot API.
 
 ## Быстрая диагностика
 

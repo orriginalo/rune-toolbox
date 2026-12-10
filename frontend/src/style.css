@@ -96,7 +96,15 @@
     color: var(--color-text-secondary);
     font-size: 12px;
   }
-  .titlebar-brand { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .titlebar-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    /* Optical centering for the IBM Plex Sans / JetBrains Mono glyphs. */
+    position: relative;
+    inset-block-start: 2px;
+  }
   .titlebar-author {
     --wails-draggable: no-drag;
     display: inline-flex;

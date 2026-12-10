@@ -82,7 +82,12 @@ function updateNumber(event: Event) {
     </div>
 
     <textarea v-else-if="field.type === 'list'" :id="id" :value="Array.isArray(value) ? value.join('\n') : ''" class="field list-field" rows="3" :aria-describedby="hint" @input="value = ($event.target as HTMLTextAreaElement).value.split('\n')"></textarea>
-    <input v-else-if="field.type === 'number'" :id="id" :value="value ?? ''" class="field number-field" type="number" step="any" required :aria-describedby="hint" @input="updateNumber" />
+    <div v-else-if="field.type === 'number' && field.display === 'slider'" class="slider-field">
+      <input :id="id" :value="value" type="range" class="range-input" :min="field.min" :max="field.max" :step="field.step ?? 1" :aria-describedby="hint" :aria-valuetext="field.unit ? value + ' ' + field.unit : undefined" @input="updateNumber" />
+      <input :value="value" type="number" class="field slider-number" :min="field.min" :max="field.max" :step="field.step ?? 1" required :aria-label="field.label + ' — точное значение'" :aria-describedby="hint" @input="updateNumber" />
+      <span v-if="field.unit" class="slider-unit" aria-hidden="true">{{ field.unit }}</span>
+    </div>
+    <input v-else-if="field.type === 'number'" :id="id" :value="value ?? ''" class="field number-field" type="number" :min="field.min" :max="field.max" :step="field.step ?? 'any'" required :aria-describedby="hint" @input="updateNumber" />
     <input v-else :id="id" :value="value ?? ''" class="field" type="text" :aria-describedby="hint" @input="updateText" />
   </div>
 </template>

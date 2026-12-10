@@ -77,6 +77,9 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 		if err == nil && manifest.ID != entry.Name() {
 			err = errors.New("manifest id must match its module directory")
 		}
+		if err == nil && manifest.Type != "utility" {
+			manifest.Autostart, err = readAutostart(dir, manifest.Autostart)
+		}
 		var config map[string]any
 		if err == nil {
 			config, err = readConfig(dir, manifest)
@@ -323,7 +326,10 @@ func readConfig(dir string, manifest Manifest) (map[string]any, error) {
 	return config, nil
 }
 func writeConfig(dir string, config map[string]any) error {
-	data, err := json.MarshalIndent(config, "", "  ")
+	return writeJSONFile(dir, "config.json", config)
+}
+func writeJSONFile(dir, target string, value any) error {
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -348,7 +354,7 @@ func writeConfig(dir string, config map[string]any) error {
 	if err := file.Close(); err != nil {
 		return err
 	}
-	return os.Rename(name, filepath.Join(dir, "config.json"))
+	return os.Rename(name, filepath.Join(dir, target))
 }
 func confinedPath(dir, relative string) (string, error) {
 	if filepath.IsAbs(relative) {

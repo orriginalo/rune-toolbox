@@ -20,6 +20,10 @@ export interface Event {
 }
 
 export interface Field {
+    "min"?: number | null;
+    "max"?: number | null;
+    "step"?: number | null;
+    "unit"?: string;
     "category"?: string;
     "display"?: string;
     "key": string;

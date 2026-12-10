@@ -50,3 +50,7 @@ func (m *ModuleManager) ClearLogs(moduleID string) error { return m.core.ClearLo
 func (m *ModuleManager) GetModuleView(ctx context.Context, moduleID string) (modules.ViewInfo, error) {
 	return m.core.GetModuleView(ctx, moduleID)
 }
+
+func (m *ModuleManager) SetAutostart(moduleID string, enabled bool) error {
+	return m.core.SetAutostart(moduleID, enabled)
+}

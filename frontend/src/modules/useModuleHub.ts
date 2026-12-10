@@ -109,6 +109,12 @@ export function useModuleHub() {
     }
     return saved
   }
+  async function setAutostart(id: string, enabled: boolean) {
+    const saved = await perform(id, () => ModuleManager.SetAutostart(id, enabled))
+    const module = modules.value.find((module) => module.id === id)
+    if (saved && module) module.autostart = enabled
+    return saved
+  }
   function clearLogs(id: string) {
     return perform(id, () => ModuleManager.ClearLogs(id))
   }
@@ -116,6 +122,6 @@ export function useModuleHub() {
   onMounted(reloadModules)
   return {
     modules, states, drafts, pending, directory, reloading, initialized, error, issues, notifications,
-    reloadModules, runAction, toggleService, saveSettings, clearLogs,
+    reloadModules, runAction, toggleService, saveSettings, setAutostart, clearLogs,
   }
 }

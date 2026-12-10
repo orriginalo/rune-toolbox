@@ -7,7 +7,7 @@ type FieldBase = {
 
 export type SettingsField = FieldBase & (
   | { type: 'text' | 'password'; default: string }
-  | { type: 'number'; default: number }
+  | { type: 'number'; display?: 'slider'; min?: number; max?: number; step?: number; unit?: string; default: number }
   | { type: 'toggle'; default: boolean }
   | { type: 'list'; default: string[] }
   | { type: 'select'; display?: 'dropdown' | 'pills'; options: string[]; default: string }

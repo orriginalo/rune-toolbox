@@ -31,8 +31,8 @@
 |---|---|
 | Окно, трей, регистрация сервиса и событий | `main.go`, `tray_icon.go`, `frontend/src/desktop.ts`. На Windows включён WebView2CompositionHosting: нативный hit-test всех границ/углов работает и поверх iframe модулей |
 | Иконки приложения и трея | `assets/branding/production/rune-toolbox.svg` — утверждённый мастер A. `assets/branding/production/app-icon.svg` — увеличенная компоновка иконки; `build/appicon.png` → Windows ICO / macOS ICNS; `tray_icon.go` встраивает светлый и тёмный монохромные PNG из `assets/branding/production/` |
-| API между Vue и Go | `modulemanager.go`: `ScanModules`, `SaveConfig`, `StartService`, `StopService`, `RunAction`, `PickPath`, `ClearLogs`, `GetModuleView` |
-| Обнаружение модулей, конфиг, автозапуск, shutdown | `internal/modules/manager.go`: `Manager`, `ScanModules`, `SaveConfig`, `Shutdown`, `readConfig`, `writeConfig` |
+| API между Vue и Go | `modulemanager.go`: `ScanModules`, `SaveConfig`, `SetAutostart`, `StartService`, `StopService`, `RunAction`, `PickPath`, `ClearLogs`, `GetModuleView` |
+| Обнаружение модулей, конфиг, автозапуск, shutdown | `internal/modules/manager.go`: `Manager`, `ScanModules`, `SaveConfig`, `Shutdown`, `readConfig`, `writeConfig`; `autostart.go` — user override в `.toolbox.json` через `SetAutostart` |
 | Поля манифеста, схема настроек и валидация | `internal/modules/types.go`; соответствующие UI-типы — `frontend/src/modules/types.ts` |
 | Команда, аргументы, env, stdout/stderr, завершение | `internal/modules/process.go`: `start`, `readOutput`, `stop`, `moduleEnvironment` |
 | Дерево процессов Windows | `internal/modules/process_windows.go`: Job Object, скрытый приостановленный запуск, attach/resume, остановка дерева |
@@ -44,7 +44,7 @@
 | Какие вкладки доступны | `frontend/src/modules/navigation.ts`: `moduleTabs`; отображение — `components/WorkspaceTabs.vue` |
 | Встроенный веб-интерфейс | `frontend/src/components/ModuleView.vue`: ожидание сервера, iframe, передача темы |
 | Действия и подтверждения | `frontend/src/components/ModuleActions.vue` — текст кнопки берётся из `action.label` |
-| Настройки из схемы | `frontend/src/components/ModuleSettings.vue`, `SettingsField.vue`, `ToggleSwitch.vue`; необязательный `settings_schema[].category` группирует поля, один Save/Reset для всей формы |
+| Настройки из схемы | `frontend/src/components/ModuleSettings.vue`, `SettingsField.vue`, `ToggleSwitch.vue`; необязательный `settings_schema[].category` группирует поля, один sticky Save/Reset для всей формы при dirty; отдельный немедленный автозапуск. Number/display:slider + min/max/step/unit |
 | Консоль / шапка / список модулей | `frontend/src/components/ConsolePanel.vue`, `ModuleHeader.vue`, `ModuleSidebar.vue` |
 | Цвета, шрифты, компоновка | `frontend/src/style.css` |
 | Синхронизация версии приложения | `scripts/version.mjs`; источник — `frontend/package.json` |
@@ -60,7 +60,7 @@
 5. Сохранение формы → `SaveConfig` → JSON; работающий service/hybrid перезапускается.
 6. `ui` → локальный HTTP(S)-URL с ожиданием сервера или `{type: "static", entry: "ui/index.html"}` с раздачей публичной папки через Toolbox → iframe. После загрузки сообщение `rune:theme` передаёт `--color-*` и `--font-*`; модуль сам применяет переменные.
 
-Вкладки: «Интерфейс» при наличии `ui`, «Действия» при непустых actions, «Настройки» при непустой settings_schema, «Консоль» всегда. Для URL-интерфейса service/hybrid нужен запущенный процесс; статический интерфейс доступен независимо от службы. Голые строки с HTML-путями и `file://` не поддерживаются. Статическая utility без actions/autostart может не иметь command. Статическая раздача не добавляет IPC/API и постоянное хранилище для HTML.
+Вкладки: «Интерфейс» при наличии `ui`, «Действия» при непустых actions, «Настройки» для service/hybrid или непустой settings_schema, «Консоль» всегда. Для URL-интерфейса service/hybrid нужен запущенный процесс; статический интерфейс доступен независимо от службы. Голые строки с HTML-путями и `file://` не поддерживаются. Статическая utility без actions/autostart может не иметь command. Статическая раздача не добавляет IPC/API и постоянное хранилище для HTML.
 
 ## Telegram Relay (`modules/tg-relay`)
 
@@ -92,15 +92,17 @@
 
 ## PC Control (`modules/pc-control`)
 
-Версия `0.2.0`, тип `service`, запуск `./pc-control.exe`, без `ui` и actions. Основной сценарий: заполнить настройки Toolbox → включить тумблер → `/start` или `/panel` в личном чате с ботом.
+Версия `0.3.0`, тип `service`, запуск `./pc-control.exe`, без `ui` и actions. Основной сценарий: заполнить настройки Toolbox → включить тумблер → `/start` в личном чате с ботом.
 
-Реализованы громкость/±10%/mute, блокировка Windows, скриншот основного монитора. Один текстовый пульт: `/panel` обновляет, `/newpanel` заменяет; `/lock` и `/screen` доступны командами. Фото отправляются отдельно, с кнопками замены через editMessageMedia и удаления. Текущий аудиовыход показан по имени; переключение выходов пока только предусмотрено портом AudioOutputs.
+Реализованы громкость/±10%/mute, блокировка Windows, скриншот основного монитора. Один текстовый пульт: `/start` всегда отправляет новый пульт; `/panel` и `/newpanel` убраны; `/lock` и `/screen` доступны командами. Фото отправляются отдельно, с кнопками замены через editMessageMedia и удаления. Текущий аудиовыход показан по имени; переключение выходов пока только предусмотрено портом AudioOutputs.
+
+Задержка единая для действий и refresh (0 отключает), `/start` и `/help` не ограничены. Разрешения работают после сохранения формы; цепочка false → config → core проверена.
 
 Шапка модуля: `banner.png`, подключена через поле `banner` в манифесте.
 
 Категории в манифесте: Telegram, Разрешённые функции, Прокси. Значения по-прежнему сохраняются плоско.
 
-Настройки: bot_token, owner_id, allow_volume, allow_lock, allow_screenshot, proxy_enabled/type/host/port/username/password. HTTP CONNECT и SOCKS5 поддерживают авторизацию и подключение без неё. Все запросы Bot API, включая фото, используют этот транспорт.
+Настройки: bot_token, owner_id, request_delay_seconds (slider 0–10 с, шаг 0.1), allow_volume, allow_lock, allow_screenshot, proxy_enabled/type/host/port/username/password. HTTP CONNECT и SOCKS5 поддерживают авторизацию и подключение без неё. Все запросы Bot API, включая фото, используют этот транспорт.
 
 Слои: `internal/control` (команды/порты) → `internal/app` (авторизация/исполнение), реализации в `internal/platform/windows`, Telegram в `internal/telegram`. `cmd/pc-control/main.go` собирает зависимости. Будущий мобильный транспорт вызывает тот же app.Service после собственной аутентификации. Telegram не является зависимостью core.
 

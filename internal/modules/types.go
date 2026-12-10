@@ -16,6 +16,10 @@ type Action struct {
 	Confirm     string   `json:"confirm,omitempty"`
 }
 type Field struct {
+	Min         *float64 `json:"min,omitempty"`
+	Max         *float64 `json:"max,omitempty"`
+	Step        *float64 `json:"step,omitempty"`
+	Unit        string   `json:"unit,omitempty"`
 	Category    string   `json:"category,omitempty"`
 	Display     string   `json:"display,omitempty"`
 	Key         string   `json:"key"`
@@ -137,8 +141,30 @@ func validateManifest(m *Manifest) error {
 			return fmt.Errorf("invalid or duplicate setting %q", f.Key)
 		}
 		seen[f.Key] = true
-		if f.Display != "" && (f.Type != "select" || (f.Display != "pills" && f.Display != "dropdown")) {
+		if f.Display != "" && !((f.Type == "select" && (f.Display == "pills" || f.Display == "dropdown")) || (f.Type == "number" && f.Display == "slider")) {
 			return fmt.Errorf("invalid display for %s", f.Key)
+		}
+		if f.Type == "number" {
+			for _, bound := range []*float64{f.Min, f.Max, f.Step} {
+				if bound != nil && (math.IsNaN(*bound) || math.IsInf(*bound, 0)) {
+					return fmt.Errorf("invalid numeric bounds for %s", f.Key)
+				}
+			}
+			if f.Min != nil && f.Max != nil && *f.Min >= *f.Max {
+				return fmt.Errorf("min must be less than max for %s", f.Key)
+			}
+			if f.Step != nil && *f.Step <= 0 {
+				return fmt.Errorf("step must be positive for %s", f.Key)
+			}
+			if f.Display == "slider" && (f.Min == nil || f.Max == nil) {
+				return fmt.Errorf("slider requires min and max for %s", f.Key)
+			}
+			if f.Display == "slider" && f.Step == nil {
+				step := float64(1)
+				f.Step = &step
+			}
+		} else if f.Min != nil || f.Max != nil || f.Step != nil || f.Unit != "" {
+			return fmt.Errorf("numeric options require number type for %s", f.Key)
 		}
 		switch f.Type {
 		case "text", "password", "number", "toggle", "select", "path", "list":
@@ -155,6 +181,9 @@ func validateManifest(m *Manifest) error {
 			switch f.Type {
 			case "number":
 				f.Default = float64(0)
+				if f.Min != nil {
+					f.Default = *f.Min
+				}
 			case "toggle":
 				f.Default = false
 			case "list":
@@ -177,6 +206,20 @@ func validateValue(f Field, value any) error {
 	case "number":
 		n, ok := value.(float64)
 		valid = ok && !math.IsNaN(n) && !math.IsInf(n, 0)
+		if valid && f.Min != nil {
+			valid = n >= *f.Min
+		}
+		if valid && f.Max != nil {
+			valid = n <= *f.Max
+		}
+		if valid && f.Step != nil {
+			base := float64(0)
+			if f.Min != nil {
+				base = *f.Min
+			}
+			steps := (n - base) / *f.Step
+			valid = math.Abs(steps-math.Round(steps)) <= 1e-8*math.Max(1, math.Abs(steps))
+		}
 	case "toggle":
 		_, valid = value.(bool)
 	case "list":

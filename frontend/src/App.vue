@@ -16,7 +16,7 @@ import WorkspaceTabs from './components/WorkspaceTabs.vue'
 
 const {
   modules, states, drafts, pending, directory, reloading, initialized, error, issues, notifications,
-  reloadModules, runAction, toggleService, saveSettings, clearLogs,
+  reloadModules, runAction, toggleService, saveSettings, setAutostart, clearLogs,
 } = useModuleHub()
 const selectedId = ref('')
 const selected = computed(() => modules.value.find(({ id }) => id === selectedId.value))
@@ -106,7 +106,7 @@ async function windowAction(action: () => Promise<void>) {
             <div :id="'panel-' + tab" :key="selected.id + tab" role="tabpanel" :aria-labelledby="'tab-' + tab" class="workspace-content content-width">
               <ModuleView v-if="tab === 'View'" :module="selected" :running="state.running" />
               <ModuleActions v-else-if="tab === 'Actions'" :module="selected" :progress="state.progress" :busy="pending[selected.id] || state.actionRunning" @run="runAction(selected, $event)" />
-              <ModuleSettings v-else-if="tab === 'Settings'" v-model="drafts[selected.id]" :fields="selected.settings_schema" :saved="state.settings" :busy="pending[selected.id] || state.actionRunning" :save="() => saveSettings(selected!.id, drafts[selected!.id])" />
+              <ModuleSettings v-else-if="tab === 'Settings'" v-model="drafts[selected.id]" :fields="selected.settings_schema" :can-autostart="selected.type !== 'utility'" :autostart="selected.autostart" :set-autostart="(enabled) => setAutostart(selected!.id, enabled)" :saved="state.settings" :busy="pending[selected.id] || state.actionRunning" :save="() => saveSettings(selected!.id, drafts[selected!.id])" />
               <ConsolePanel v-else v-model="autoScroll" :logs="state.logs" @clear="clearLogs(selected.id)" />
             </div>
           </div>

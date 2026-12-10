@@ -38,6 +38,10 @@ export function ScanModules(): $CancellablePromise<modules$0.ScanResult> {
     return $Call.ByID(2534037421);
 }
 
+export function SetAutostart(moduleID: string, enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3292877824, moduleID, enabled);
+}
+
 export function StartService(moduleID: string): $CancellablePromise<void> {
     return $Call.ByID(3318785902, moduleID);
 }

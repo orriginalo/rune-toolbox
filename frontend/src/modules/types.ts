@@ -38,7 +38,7 @@ export interface ModuleManifest {
   default_args: string[]
   autostart: boolean
   overlay?: { entry?: string; width: number; height: number; pinnable: boolean; transparent: boolean; quick_toggle: boolean; quick_actions: string[] }
-  ui: string | { type: 'static'; entry: string } | null
+  ui: string | { type: 'static'; entry: string } | { type: 'url'; url: string; port_setting?: string } | null
   actions: ModuleAction[]
   settings_schema: SettingsField[]
 }

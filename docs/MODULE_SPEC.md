@@ -100,6 +100,7 @@ modules/
   - Bare filesystem strings, absolute paths and `file://` URLs remain unsupported. Use the explicit static descriptor for files.
   - Both forms render in the Interface iframe. After load, the Hub sends `{ type: "rune:theme", variables: { ... } }` through `postMessage` with `--color-*` and `--font-*` CSS variables. Check `event.source === window.parent` before applying variables; use CSS fallbacks for standalone rendering.
 - **Supported `settings_schema` types**:
+- **Configurable URL port:** `"ui": { "type": "url", "url": "http://localhost:8000", "port_setting": "port" }`. The host replaces the URL port with the integer value of the named setting (1–65535) when opening/probing the interface. Declare that setting in `settings_schema` as a number with matching bounds and step 1. The module reads the same port from `TOOLBOX_CONFIG`.
   - `text`, `password`, `number`, `toggle`, `select` (requires `options`), `path` (`mode`: `"file"` | `"dir"` — triggers native OS picker), `list` (array of strings).
 
 ### Static interface packaging

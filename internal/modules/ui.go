@@ -8,15 +8,17 @@ import (
 	"net"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 )
 
-// ModuleUI accepts the original URL string or a static UI descriptor.
-// URL stays internal; JSON preserves the manifest's string/object representation.
+// ModuleUI accepts a URL string, a configured URL descriptor, or a static UI.
+// JSON preserves the manifest's string/object representation.
 type ModuleUI struct {
-	Type  string `json:"type"`
-	Entry string `json:"entry"`
-	URL   string `json:"-"`
+	Type        string `json:"type"`
+	Entry       string `json:"entry"`
+	URL         string `json:"url,omitempty"`
+	PortSetting string `json:"port_setting,omitempty"`
 }
 
 func (u *ModuleUI) UnmarshalJSON(data []byte) error {
@@ -27,7 +29,13 @@ func (u *ModuleUI) UnmarshalJSON(data []byte) error {
 	type descriptor ModuleUI
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	return decoder.Decode((*descriptor)(u))
+	if err := decoder.Decode((*descriptor)(u)); err != nil {
+		return err
+	}
+	if u.Type == "" {
+		return fmt.Errorf("module UI descriptor requires a type")
+	}
+	return nil
 }
 
 func (u ModuleUI) MarshalJSON() ([]byte, error) {
@@ -40,7 +48,7 @@ func (u ModuleUI) MarshalJSON() ([]byte, error) {
 
 func (u ModuleUI) validate() error {
 	if u.Type == "static" {
-		if !validAssetPath(u.Entry) || path.Dir(u.Entry) == "." {
+		if u.URL != "" || u.PortSetting != "" || !validAssetPath(u.Entry) || path.Dir(u.Entry) == "." {
 			return fmt.Errorf("static UI entry must be inside a dedicated subdirectory, e.g. ui/index.html")
 		}
 		ext := strings.ToLower(path.Ext(u.Entry))
@@ -49,7 +57,7 @@ func (u ModuleUI) validate() error {
 		}
 		return nil
 	}
-	if u.Type != "" || u.Entry != "" {
+	if (u.Type != "" && u.Type != "url") || u.Entry != "" || (u.Type == "" && u.PortSetting != "") {
 		return fmt.Errorf("unknown module UI type %q", u.Type)
 	}
 	parsed, err := url.Parse(u.URL)
@@ -61,6 +69,22 @@ func (u ModuleUI) validate() error {
 		return fmt.Errorf("module UI must use localhost or a loopback address")
 	}
 	return nil
+}
+
+func (u ModuleUI) configuredURL(settings map[string]any) (string, error) {
+	if u.PortSetting == "" {
+		return u.URL, nil
+	}
+	port, ok := settings[u.PortSetting].(float64)
+	if !ok || port < 1 || port > 65535 || port != float64(int(port)) {
+		return "", fmt.Errorf("UI port setting %q must be an integer from 1 to 65535", u.PortSetting)
+	}
+	parsed, err := url.Parse(u.URL)
+	if err != nil {
+		return "", err
+	}
+	parsed.Host = net.JoinHostPort(parsed.Hostname(), strconv.Itoa(int(port)))
+	return parsed.String(), nil
 }
 
 func validAssetPath(name string) bool {

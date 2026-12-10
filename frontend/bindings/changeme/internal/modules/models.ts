@@ -60,8 +60,8 @@ export interface Manifest {
 }
 
 /**
- * ModuleUI accepts the original URL string or a static UI descriptor.
- * URL stays internal; JSON preserves the manifest's string/object representation.
+ * ModuleUI accepts a URL string, a configured URL descriptor, or a static UI.
+ * JSON preserves the manifest's string/object representation.
  */
 export type ModuleUI = any;
 

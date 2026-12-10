@@ -38,8 +38,13 @@ func (m *Manager) GetModuleView(ctx context.Context, id string) (ViewInfo, error
 		defer m.operations.Unlock()
 		return m.staticModuleView(record)
 	}
-	source := ui.URL
+	m.mu.Lock()
+	source, err := ui.configuredURL(record.state.Settings)
+	m.mu.Unlock()
 	m.operations.Unlock()
+	if err != nil {
+		return ViewInfo{}, err
+	}
 	parsed, err := url.Parse(source)
 	if err != nil {
 		return ViewInfo{}, err

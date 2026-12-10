@@ -168,3 +168,9 @@ scripts/install-start-menu.ps1: с -Build собирает production в bin/rel
 frontend/index.html выбирает overlay-surface и прозрачный фон до загрузки модулей/CSS, а main.ts только монтирует Vue. Проверка с заблокированным main.ts подтверждает прозрачность html/body/#app до запуска Vue и тёмный bootstrap основного окна. Визуальный DWM-эффект требует проверки на целевой Windows; браузерный тест не подтверждает отсутствие субкадровой вспышки.
 
 Справка DWM: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute
+
+## GitHub-репозитории (0.8.3)
+
+Все пять репозиториев находятся под orriginalo: rune-toolbox, rune-pc-control, rune-telegram-relay, rune-timer, rune-notes. Установленные каталоги сохраняют manifest.id: pc-control, tg-relay, rune-timer, rune-notes. Заметки и таймер имеют собственные Git-репозитории в ../modules, а их встроенные исходники остаются в bundled-modules. config.json, .data и .toolbox.json не публикуются.
+
+docs/DESIGN.md и docs/MODULE_SPEC.md — копии общих ../docs для самостоятельного клонирования Toolbox. При обновлении общего контракта/дизайна синхронизировать копии в той же задаче. Telegram Relay 0.1.2 включает накопленные до публикации изменения входа, повторного запроса кода и баннер.

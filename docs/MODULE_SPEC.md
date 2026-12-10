@@ -1,0 +1,311 @@
+# MODULE_SPEC.md — Architecture & Module Contract
+
+## 1. Overview
+The Hub discovers and manages independent modules located in the `./modules/` directory next to the Hub executable (or in `%APPDATA%/MyToolbox/modules/`).
+Modules are completely decoupled from the Hub's codebase and can be written in any language (Go, Python via `uv`, PowerShell, compiled `.exe`, etc.).
+
+## 2. Directory Structure
+Each module lives in its own folder:
+
+```text
+modules/
+└── <module-id>/
+    ├── manifest.json    # Required: metadata, run command, actions, settings schema
+    ├── config.json      # Auto-managed by Hub: user's saved settings values
+    ├── banner.png       # Optional: header artwork (recommended 800x160)
+    └── <executable>     # Module binary or script (e.g., module.exe, main.py)
+```
+
+## 3. `manifest.json` Schema
+
+```json
+{
+  "id": "backup-manager",
+  "name": "System Backup",
+  "description": "Modular backup for Obsidian, game saves, and configs",
+  "version": "1.0.0",
+  "icon": "hard-drive",
+  "banner": "banner.png",
+  "type": "utility",
+  "command": "./backup.exe",
+  "default_args": [],
+  "autostart": false,
+  "ui": null,
+
+  "actions": [
+    {
+      "id": "backup_base",
+      "label": "Backup Base (Obsidian + Configs)",
+      "description": "Fast incremental sync (<100MB)",
+      "args": ["--task", "base"],
+      "style": "primary"
+    },
+    {
+      "id": "restore_all",
+      "label": "Restore on Clean Windows",
+      "args": ["--task", "restore"],
+      "style": "danger",
+      "confirm": "This will overwrite local configs. Continue?"
+    }
+  ],
+
+  "settings_schema": [
+    {
+      "key": "obsidian_path",
+      "label": "Obsidian Vault Path",
+      "type": "path",
+      "mode": "dir",
+      "default": ""
+    },
+    {
+      "key": "target_remote",
+      "label": "Backup Destination",
+      "type": "select",
+      "options": ["home_server", "google_drive", "local_disk"],
+      "default": "home_server"
+    },
+    {
+      "key": "auto_sync_minutes",
+      "label": "Auto-sync interval (min)",
+      "type": "number",
+      "default": 60
+    },
+    {
+      "key": "include_screenshots",
+      "label": "Include Screenshots",
+      "type": "toggle",
+      "default": false
+    },
+    {
+      "key": "api_token",
+      "label": "Server Token",
+      "type": "password",
+      "default": ""
+    }
+  ]
+}
+```
+
+### Field Reference
+- **`type`**:
+  - `"service"`: Long-running background daemon (shows Start/Stop toggle in header).
+  - `"utility"`: Short-lived CLI tasks triggered via `actions` buttons.
+  - `"hybrid"`: Runs in background AND exposes manual `actions`.
+- **`autostart`**: Default startup preference for `service` / `hybrid`. The module Settings tab always includes a **Запуск → Автозапуск модуля** switch, even with an empty `settings_schema`. It applies when Toolbox starts, not when Windows starts. The user choice is saved immediately to a private `modules/<id>/.toolbox.json` (`{"autostart": true}`), overriding the manifest default; it does not start/stop the current process or restart it. Add `.toolbox.json` to the module's `.gitignore`. Utilities have no autostart switch. The host API is `SetAutostart(moduleID, enabled)`; snapshots expose the effective value in `manifest.autostart`.
+- **`icon`**: Any valid Lucide icon name in kebab-case (e.g., `bot`, `hard-drive`, `layout-grid`).
+- **`command`**: Executable path relative to module folder (e.g., `./bot.exe`) or system binary (e.g., `uv`). May be omitted/empty only for a `utility` with static UI, no actions and `autostart: false`; a purely static module needs no executable.
+- **`ui`** *(Level 3)*: Optional custom interface. Omit or set `null` to hide the Interface tab. Two forms are supported:
+  - **URL (unchanged):** `"ui": "http://localhost:8000"`. Only absolute HTTP(S) URLs with `localhost` or a loopback IP are accepted; URL credentials are forbidden. The module serves its own UI. For `service` / `hybrid`, enable the service first; the Hub probes readiness before loading the iframe.
+  - **Static (Toolbox 0.5.0+):** `"ui": { "type": "static", "entry": "ui/index.html" }`. The Hub serves HTML and its assets itself; no module web server is required. Static UI is available even when the module's service is stopped.
+  - Bare filesystem strings, absolute paths and `file://` URLs remain unsupported. Use the explicit static descriptor for files.
+  - Both forms render in the Interface iframe. After load, the Hub sends `{ type: "rune:theme", variables: { ... } }` through `postMessage` with `--color-*` and `--font-*` CSS variables. Check `event.source === window.parent` before applying variables; use CSS fallbacks for standalone rendering.
+- **Supported `settings_schema` types**:
+  - `text`, `password`, `number`, `toggle`, `select` (requires `options`), `path` (`mode`: `"file"` | `"dir"` — triggers native OS picker), `list` (array of strings).
+
+### Static interface packaging
+
+```text
+modules/my-notes/
+├── manifest.json
+├── config.json         # Private; never place it under ui/
+└── ui/                 # Dedicated public directory
+    ├── index.html
+    ├── style.css
+    └── assets/
+        └── main.js
+```
+
+Minimal interface-only manifest:
+
+```json
+{
+  "id": "my-notes",
+  "name": "My Notes",
+  "description": "Local notes interface",
+  "version": "0.1.0",
+  "icon": "notebook-pen",
+  "type": "utility",
+  "autostart": false,
+  "ui": { "type": "static", "entry": "ui/index.html" },
+  "actions": [],
+  "settings_schema": []
+}
+```
+
+- `entry` is a module-relative path using `/`, ending in `.html` or `.htm`. Its parent directory becomes the public root. A dedicated subdirectory is required; `index.html` in the module root is rejected to avoid exposing config/executables. Absolute paths, `..`, backslashes, colon and hidden path components are rejected. The entry must exist as a regular file when the Interface tab opens; errors show a Retry button.
+- Everything in the public directory is public. Keep tokens, configs and private data outside it. Requests cannot traverse out of this root, including through symlinks. No directory listing, file writes or automatic SPA fallback is provided; missing paths return 404.
+- Use relative asset URLs: `./style.css`, `./assets/main.js`, and relative ES-module imports/fetches. For Vite, build with `base: './'`; use hash routing if needed. Absolute `/assets/...` URLs do not point at the module's public root. No automatic rewriting of HTML or JS is performed.
+- Toolbox assigns a separate loopback HTTP origin and an unguessable path prefix to each opened static module, with a stable URL for that module during its current session. URLs/ports are internal and must not be hardcoded; replacing a UI descriptor or restarting Toolbox can change them. Responses use `Cache-Control: no-store`; a server closes on module removal, UI descriptor change or Hub shutdown.
+- Static frames allow scripts, same-origin asset access, forms and downloads, but not popups or top-level navigation. Separate origins prevent direct access to the Hub DOM and other modules' browser storage. Install only trusted modules; this is not an OS security sandbox or a guarantee against access to every Wails runtime facility.
+- Static serving provides files and theme delivery only. It adds no Go bindings, config API or command bridge to module HTML. Backend communication, persistent application data and permissions need an explicitly implemented module API; any HTTP backend used from the static origin must account for CORS. Browser storage is tied to the temporary origin and should not be used as durable notes storage.
+- A standalone HTML file with inline CSS/JS works; a built Vue/React interface works too. Raw `.vue`/TypeScript source must be compiled first.
+
+### Numeric controls and sliders (Toolbox 0.6.0+)
+
+`type: "number"` uses numeric input by default. Set `display: "slider"` for a native range slider paired with exact numeric input:
+
+```json
+{
+  "key": "request_delay_seconds",
+  "label": "Задержка между командами",
+  "type": "number",
+  "display": "slider",
+  "min": 0,
+  "max": 10,
+  "step": 0.1,
+  "unit": "с",
+  "default": 1,
+  "category": "Telegram"
+}
+```
+
+- Sliders require finite `min` and `max`, with `min < max`. `step` defaults to 1 for sliders and must be positive. `unit` is an optional presentation label. Normal numeric inputs may also specify these numeric constraints.
+- The backend checks defaults, loaded config and saved values against bounds/step. Step alignment uses min (or 0 if omitted) as its base. Without explicit step, ordinary number input accepts any finite value.
+- Both controls edit the same numeric value; keyboard arrows and direct typing are supported. Changes follow the ordinary Save/Reset flow. A sticky action bar appears at the bottom of the visible settings area only when the form is dirty; Cancel discards drafts, Save persists and restarts a running service/hybrid. Autostart is a separate host preference saved immediately.
+
+### Settings categories
+Each entry in `settings_schema` may include an optional `category` string. The Hub groups fields by this label on the same Settings page, in order of the category's first appearance; field order within each category follows the schema. Whitespace around labels is ignored. Missing or blank categories go into **Основное** when other categories exist; a fully uncategorized schema keeps the original **Настройки модуля** list.
+
+```json
+"settings_schema": [
+  { "key": "bot_token", "label": "Токен бота", "type": "password", "default": "", "category": "Telegram" },
+  { "key": "allow_lock", "label": "Блокировка ПК", "type": "toggle", "default": true, "category": "Разрешённые функции" },
+  { "key": "proxy_enabled", "label": "Использовать прокси", "type": "toggle", "default": false, "category": "Прокси" }
+]
+```
+
+Categories affect presentation only. Setting keys remain globally unique, values stay in one flat `config.json`, and Save/Reset apply to the entire form. Older manifests without categories remain valid. Supported since Rune Toolbox 0.4.0.
+
+## 4. Configuration Passing (`config.json`)
+1. When the user clicks **Save Settings**, the Hub writes a flat JSON object (`key: value`) to `modules/<id>/config.json`.
+2. **Never pass secrets as CLI flags.** Whenever the Hub executes a module (either as a service or via an action), it injects the environment variable:
+   - `TOOLBOX_CONFIG=<absolute_path_to_config.json>`
+   - `TOOLBOX_MODULE_DIR=<absolute_path_to_module_folder>`
+3. The Hub also sets the process working directory (`cwd`) to the module's folder.
+4. If a running `service` module's settings are updated, the Hub gracefully stops and restarts the process.
+
+## 5. IPC Protocol (Stdout JSON-Lines)
+Modules communicate progress, status badges, and structured logs back to the Hub by printing single-line JSON prefixed with `@@HUB:` to `stdout`. All other lines printed to `stdout`/`stderr` are treated as standard raw console logs.
+
+### Supported Messages
+- **Progress update:**
+  ```text
+  @@HUB:{"type":"progress","percent":45,"message":"Syncing Obsidian vault..."}
+  ```
+- **Status badge (persisted on module header/card):**
+  ```text
+  @@HUB:{"type":"status","state":"ok","text":"Synced 2 min ago"}
+  ```
+  *(valid `state`: `"ok"`, `"warn"`, `"err"`, `"idle"`)*
+- **Toast notification:**
+  ```text
+  @@HUB:{"type":"notify","level":"info","title":"Backup Complete","body":"14 files synced"}
+  ```
+
+## 6. Lifecycle & Process Management (Hub Core Responsibilities)
+- **Discovery:** Scan `modules/*/manifest.json` on startup and on manual reload.
+- **Process isolation:** On Windows, spawn child processes with `CREATE_NO_WINDOW` flag so no black console windows flash on screen.
+- **Clean shutdown:** When the Hub exits completely (from Tray -> Quit), terminate all spawned child processes (and their process trees).
+- **Tray behavior:** Closing the main window hides it to the System Tray; clicking the tray icon restores it.
+
+## 7. Banner Artwork Guidelines (`banner.png`)
+The Hub renders `banner.png` as a full-bleed background behind the module header (Title, Description, and Tabs). To prevent visual clutter and text overlap, every banner MUST follow these strict rules:
+
+- **Dimensions & Aspect Ratio:** Wide panoramic strip, recommended `1200x240` or `1000x200` (5:1 aspect ratio).
+- **NO TEXT OR UI ELEMENTS (STRICT):** Never put the module name, subtitles, badges, logos with text, or fake buttons into the image. The Hub renders all text dynamically.
+- **Left Safe-Zone (0% – 55% width):** Must be completely empty solid dark background (`#0E0E11`) with zero graphics, grids, or bright elements. This area is reserved exclusively for the Hub's title, description, and navigation pills.
+- **Right Focal Zone (55% – 100% width):** Place all visual artwork strictly on the right side. Graphics should smoothly fade into `#0E0E11` toward the center/left.
+- **Palette & Style:** Dark minimalist aesthetic matching `#0E0E11` background with subtle muted indigo (`#5E6AD2`) accents. Avoid bright backgrounds or high-contrast noise.
+## 8. Overlay and widgets (Toolbox 0.8.0; introduced in 0.7.0)
+
+The overlay is a second, pre-created Wails window owned by the Toolbox core. Modules never create native windows or host a web server for this feature. Default shortcut: **Ctrl + Shift + R**; it can be changed in Hub settings. The previous proposal Win + Shift + R conflicts with Windows on the target machine. Escape or the shortcut exits editing into passive HUD; focus loss does not close editing. Closing the main Toolbox window still hides it to tray; Quit ends all windows and managed processes.
+
+### Manifest descriptor
+
+```json
+"overlay": {
+  "entry": "overlay/index.html",
+  "width": 340,
+  "height": 220,
+  "pinnable": true,
+  "transparent": true,
+  "quick_toggle": false,
+  "quick_actions": ["check"]
+}
+```
+
+All descriptor fields are optional, but either `entry` or at least one quick control is required. Width/height default to 340/220; allowed content dimensions are 180–1200 / 100–1000 px. These are content dimensions on the HUD canvas; pinning does not create another native window or add titlebar height. Boolean defaults are false; quick_actions defaults to an empty list. Action IDs must reference declared `actions`; quick_toggle is allowed only for service/hybrid.
+
+Three modes:
+
+- **UI-only:** `type: "widget"`, a local overlay.entry, no command, actions or autostart. Existing utility can also omit command when it has static UI or overlay.entry and no actions/autostart. Widget modules never start a child process.
+- **Auto card:** omit entry and declare quick_toggle and/or quick_actions. The host renders status, service toggle and selected action buttons, with confirmations for destructive actions.
+- **Backend + custom UI:** service/hybrid/utility with command and overlay.entry. Custom HTML owns its layout; quick controls are for auto cards and are not appended over custom content.
+
+`overlay.entry` follows the same validation as static ui: relative `.html`/`.htm` entry in a dedicated public subdirectory. Absolute paths, URL entries, traversal and serving the module root are rejected. Only the entry's directory is served on a separate random loopback origin. Assets must use relative paths. Secrets/configs stay outside this directory. Existing `ui` URL and static forms remain supported and independent of overlay.
+
+### Injected style and bridge
+
+The host injects base dark CSS, bundled IBM Plex Sans / JetBrains Mono fonts and `window.RuneOverlay` before widget scripts. The theme defines `--bg`, `--surface`, `--accent`, `--text`, `--muted`, plus host color/font variables. No network font dependency. Use external deferred scripts or wait for DOMContentLoaded; wait for `RuneOverlay.ready` before bridge calls.
+
+```js
+const api = window.RuneOverlay;
+const context = await api.ready; // {mode: 'overlay'|'workspace', visible, interactive, pinned, variables}
+const draft = await api.getSetting('draft');
+await api.setSetting('draft', {text: 'Remember this', updated: Date.now()});
+const off = api.onMessage(event => console.log(event));
+```
+
+Methods return Promises; errors reject. `onMessage` returns an unsubscribe callback.
+
+| Method | Contract |
+|---|---|
+| `runAction(actionId, payload?)` | Runs a declared action of this module; payload is JSON (max 8 KiB), passed as `TOOLBOX_PAYLOAD` environment variable. Existing config/module-dir env and process lifecycle apply. Host confirms danger/confirm actions |
+| `getSetting(key)` | Reads schema-backed config first, otherwise durable widget data; missing key returns null |
+| `setSetting(key, value)` | Schema keys use SaveConfig validation and restart rules. Other keys persist in `<module>/.data/overlay.json`. Keys: letters/digits/underscore/dot/hyphen, start with letter/digit, max100 chars. JSON value max1 MiB. Path settings must be changed in Toolbox settings, not through this bridge |
+| `saveTextFile(dirPath, filename, content)` | Writes UTF-8 `.md`/`.txt`, max1 MiB, into a directory already approved by a `path`/`dir` setting of this module. Absolute directory, `%USERPROFILE%`/environment expansion supported. No path separators, traversal or overwrite; collisions receive suffixes. Resolves to the saved absolute path |
+| `notify(title, message, key?)` | Hub toast + native notification. Title max256 chars, body max4096. Optional nonempty key deduplicates delivery across surfaces/restarts (last128 remembered). Resolves to whether delivered |
+| `scheduleNotification(key, deadline, title, message)` | Optional core-backed alarm for UI timers, survives hidden webviews/restart. Deadline is Unix milliseconds, at most7 days ahead. Replaces same module/key alarm |
+| `cancelNotification(key)` | Cancels the module/key alarm |
+| `onMessage(callback)` | Receives context updates, module events and notification events for this module |
+
+Event shapes:
+
+```js
+{type: 'context', mode: 'overlay', visible: true, interactive: true, pinned: false}
+{type: 'module', moduleID: 'rune-notes', kind: 'overlay', data: {key: 'draft', value: {text: '...', updated: 123}}}
+{type: 'module', moduleID: 'example', kind: 'state', state: {/* ordinary module state */}}
+{type: 'notification', moduleId: 'rune-timer', key: '...', title: 'Таймер', message: 'Время вышло', soundMode: 'overlay'}
+```
+
+The bridge uses source/origin-checked postMessage to the host frame. The host supplies the module ID from the selected manifest, not from widget requests. Storage is durable on disk; browser localStorage is tied to a temporary origin and must not be used as the sole durable store. These are trusted installed modules, not an OS security sandbox. Ordinary static `ui` keeps its existing theme-only API; this bridge is injected only into overlay entries.
+
+### HUD window, layout and persistence (0.8.0)
+
+The core owns exactly one frameless, transparent, always-on-top HUD window, hidden on the taskbar. It is pre-created hidden, sized to full monitor bounds in DIP (including the taskbar area), and moved to the foreground application's monitor when entering editing. Cursor/primary monitor are fallbacks. Widget coordinates are CSS/DIP pixels relative to this monitor, not desktop coordinates. Layout is shared between monitors and clamped to fit on a smaller display.
+
+- **Interactive:** Ctrl + Shift + R or Open Overlay enters editing, removes WS_EX_TRANSPARENT/WS_EX_NOACTIVATE, focuses the canvas, shows a 45% black scrim, toolbar and all widgets with visible=true. Widgets can be dragged/resized in Vue; host controls provide pin, opacity and hide.
+- **HUD:** Esc, repeated shortcut or toolbar close exits editing. Remove the scrim/toolbar/outlines/host controls and hide all non-pinned widgets. Leave only visible && pinned content. Apply WS_EX_TRANSPARENT | WS_EX_LAYERED plus WS_EX_NOACTIVATE to the single window, so mouse input reaches the application below; restore previous focus when appropriate. Native opacity stays 100%; per-widget opacity is CSS. If no visible pins remain, Hide the window.
+- **Widgets menu:** toggles visible without forgetting pinned/layout. Hide all clears visible and pinned for every widget. Reset layout restores factory coordinates and manifest dimensions while keeping visible/pinned/opacity. Changing pin status does not launch/stop a module service.
+
+Window preferences use schemaVersion=2 in %APPDATA%/RuneToolbox/overlay_state.json:
+
+```json
+{
+  "schemaVersion": 2,
+  "hotkey": "Ctrl+Shift+R",
+  "widgets": {
+    "rune-timer": {"moduleId":"rune-timer","x":32,"y":112,"width":260,"height":150,"pinned":true,"visible":true,"opacity":1}
+  },
+  "alarms": {},
+  "delivered": {}
+}
+```
+
+interactive is transient and always starts false; persisted pins restore in passive HUD. Layout saves on drag/resize completion and keyboard edits; opacity and visibility/pin updates save immediately. State writes are atomic. The old pins map migrates automatically: preserve pinning, dimensions/position/opacity, set visible from pinned, subtract the obsolete 32px toolbar from height, clamp to current monitor. Per-pin clickThrough is retired; passive HUD always passes clicks through. Hotkey, alarms, notification dedup and module data remain intact.
+
+Host binding changes at 0.8.0: old native-window Pin/Unpin/SetPinnedOptions are replaced by SetWidgetVisible, SetWidgetPinned, SetWidgetOpacity, SaveWidgetLayout, HideAll, ResetLayout and RefreshWidgets. Snapshot exposes interactive, visible and widgets. Manifest descriptors and existing RuneOverlay calls remain compatible. The overlay context adds pinned and interactive flags; widgets should not autofocus when interactive=false. mode='pinned' is retained only as a legacy bridge input; the HUD uses one persistent iframe per widget with mode='overlay', updating context without remounting. No standalone surface=pinned windows remain.
+
+Ordinary topmost desktop windows do not guarantee display over exclusive fullscreen games. This is a desktop HUD, without game-process injection. Window-wide click-through/opacity integration is Windows-specific; other platforms have a basic mouse-event fallback.
+
+First-party rune-timer and rune-notes ship in bundled-modules and are copied into the active modules directory only when their directory does not already exist. Existing user files and settings are never overwritten by the bootstrap installer. Timer uses wall-clock state and a core alarm; Notes uses durable scratchpad storage and Markdown export. Updating installed widget assets is separate from bootstrap; notes 0.1.1 understands the interactive HUD context. Browser localStorage is not the durable store.

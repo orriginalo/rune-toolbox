@@ -92,3 +92,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/install-start-menu
 ```
 
 Скрипт собирает bin/release/rune-toolbox.exe, копирует его в ../rune-toolbox.exe и создаёт Rune Toolbox.lnk в пользовательской папке Programs. Без -Build он только обновляет ярлык существующего exe. Администраторские права не нужны; автозапуск Windows не включается.
+
+## Репозитории Rune
+
+| Репозиторий | Каталог установленного модуля |
+|---|---|
+| [rune-pc-control](https://github.com/orriginalo/rune-pc-control) | modules/pc-control |
+| [rune-telegram-relay](https://github.com/orriginalo/rune-telegram-relay) | modules/tg-relay |
+| [rune-timer](https://github.com/orriginalo/rune-timer) | modules/rune-timer |
+| [rune-notes](https://github.com/orriginalo/rune-notes) | modules/rune-notes |
+
+Имя каталога модуля должно совпадать с manifest.id. При клонировании PC Control и Telegram Relay задавайте имя каталога из таблицы. Таймер и заметки доступны и в bundled-modules; bootstrap не перезаписывает существующие установки.
+
+Контракт модулей: [docs/MODULE_SPEC.md](docs/MODULE_SPEC.md). Дизайн: [docs/DESIGN.md](docs/DESIGN.md). Эти файлы включены в репозиторий; в локальной RuneEcosystem рабочие оригиналы также хранятся в ../docs.

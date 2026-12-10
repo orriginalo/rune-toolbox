@@ -5,6 +5,8 @@ import { hideWindow, minimizeWindow } from './desktop'
 import { useModuleHub } from './modules/useModuleHub'
 import { moduleTabs, type ModuleTab } from './modules/navigation'
 import ModuleView from './components/ModuleView.vue'
+import OverlaySettings from './overlay/OverlaySettings.vue'
+import ModuleOverlay from './overlay/ModuleOverlay.vue'
 import ConsolePanel from './components/ConsolePanel.vue'
 import ModuleActions from './components/ModuleActions.vue'
 import ModuleHeader from './components/ModuleHeader.vue'
@@ -74,6 +76,7 @@ async function windowAction(action: () => Promise<void>) {
           </header>
           <div class="workspace-scroll">
             <section class="workspace-content content-width" aria-labelledby="hub-console">
+              <OverlaySettings />
               <h2 id="hub-console" class="section-label">Консоль</h2>
               <div class="settings-list">
                 <div class="setting-row">
@@ -93,7 +96,7 @@ async function windowAction(action: () => Promise<void>) {
             <img v-if="selected.banner" :src="selected.banner" class="module-banner" alt="" aria-hidden="true" />
             <ModuleHeader :module="selected" />
             <WorkspaceTabs v-model="tab" :tabs="tabs">
-              <div v-if="selected.type !== 'utility'" class="module-control">
+              <div v-if="['service', 'hybrid'].includes(selected.type)" class="module-control">
                 <span id="service-status" class="service-status" role="status">
                   <span class="status-dot" :data-state="state.status.state" aria-hidden="true"></span>
                   {{ state.status.text }}
@@ -104,9 +107,10 @@ async function windowAction(action: () => Promise<void>) {
           </div>
           <div class="workspace-scroll" :class="{ 'workspace-console': tab === 'Console', 'workspace-view': tab === 'View' }">
             <div :id="'panel-' + tab" :key="selected.id + tab" role="tabpanel" :aria-labelledby="'tab-' + tab" class="workspace-content content-width">
-              <ModuleView v-if="tab === 'View'" :module="selected" :running="state.running" />
+              <ModuleOverlay v-if="tab === 'Overlay'" :module="selected" :state="state" mode="workspace" />
+              <ModuleView v-else-if="tab === 'View'" :module="selected" :running="state.running" />
               <ModuleActions v-else-if="tab === 'Actions'" :module="selected" :progress="state.progress" :busy="pending[selected.id] || state.actionRunning" @run="runAction(selected, $event)" />
-              <ModuleSettings v-else-if="tab === 'Settings'" v-model="drafts[selected.id]" :fields="selected.settings_schema" :can-autostart="selected.type !== 'utility'" :autostart="selected.autostart" :set-autostart="(enabled) => setAutostart(selected!.id, enabled)" :saved="state.settings" :busy="pending[selected.id] || state.actionRunning" :save="() => saveSettings(selected!.id, drafts[selected!.id])" />
+              <ModuleSettings v-else-if="tab === 'Settings'" v-model="drafts[selected.id]" :fields="selected.settings_schema" :can-autostart="['service', 'hybrid'].includes(selected.type)" :autostart="selected.autostart" :set-autostart="(enabled) => setAutostart(selected!.id, enabled)" :saved="state.settings" :busy="pending[selected.id] || state.actionRunning" :save="() => saveSettings(selected!.id, drafts[selected!.id])" />
               <ConsolePanel v-else v-model="autoScroll" :logs="state.logs" @clear="clearLogs(selected.id)" />
             </div>
           </div>

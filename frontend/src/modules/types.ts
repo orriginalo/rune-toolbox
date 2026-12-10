@@ -33,10 +33,11 @@ export interface ModuleManifest {
   version: string
   icon: string
   banner?: string
-  type: 'utility' | 'service' | 'hybrid'
+  type: 'utility' | 'service' | 'hybrid' | 'widget'
   command: string
   default_args: string[]
   autostart: boolean
+  overlay?: { entry?: string; width: number; height: number; pinnable: boolean; transparent: boolean; quick_toggle: boolean; quick_actions: string[] }
   ui: string | { type: 'static'; entry: string } | null
   actions: ModuleAction[]
   settings_schema: SettingsField[]
@@ -62,6 +63,7 @@ export type ModuleEvent = {
   kind: string
   state?: ModuleState
   log?: LogEntry
+  data?: unknown
   notification?: { level: string; title: string; body: string }
 }
 export type HubNotification = { id: number; moduleID: string; level: string; title: string; body: string }

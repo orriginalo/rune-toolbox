@@ -21,7 +21,7 @@ type process struct {
 	statusReceived bool
 }
 
-func (m *Manager) start(record *record, action *Action) error {
+func (m *Manager) start(record *record, action *Action, payload ...string) error {
 	m.mu.Lock()
 	if action == nil && record.service != nil {
 		m.mu.Unlock()
@@ -52,6 +52,9 @@ func (m *Manager) start(record *record, action *Action) error {
 		return err
 	}
 	cmd.Env = moduleEnvironment(os.Environ(), record.dir, configPath)
+	if len(payload) > 0 {
+		cmd.Env = append(cmd.Env, "TOOLBOX_PAYLOAD="+payload[0])
+	}
 	stdoutR, stdoutW, err := os.Pipe()
 	if err != nil {
 		return err
@@ -234,7 +237,7 @@ func moduleEnvironment(base []string, dir, config string) []string {
 	result := make([]string, 0, len(base)+2)
 	for _, item := range base {
 		key, _, _ := strings.Cut(item, "=")
-		if !strings.EqualFold(key, "TOOLBOX_CONFIG") && !strings.EqualFold(key, "TOOLBOX_MODULE_DIR") {
+		if !strings.EqualFold(key, "TOOLBOX_CONFIG") && !strings.EqualFold(key, "TOOLBOX_MODULE_DIR") && !strings.EqualFold(key, "TOOLBOX_PAYLOAD") {
 			result = append(result, item)
 		}
 	}

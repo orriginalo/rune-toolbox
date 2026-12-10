@@ -7,6 +7,7 @@ import (
 	"changeme/internal/modules"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
 //go:embed all:frontend/dist
@@ -21,6 +22,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if err = installBundledModules(root); err != nil {
+		log.Fatal(err)
+	}
 	manager := &ModuleManager{}
 	manager.core, err = modules.New(root, func(event modules.Event) {
 		manager.app.Event.Emit("module:event", event)
@@ -29,13 +33,21 @@ func main() {
 		log.Fatal(err)
 	}
 
+	overlay, err := newOverlayService(manager.core)
+	if err != nil {
+		log.Fatal(err)
+	}
+	notifier := notifications.New()
 	app := application.New(application.Options{
 		Name:        "Rune Toolbox",
 		Description: "Personal module toolbox",
-		Services:    []application.Service{application.NewService(manager)},
+		Services:    []application.Service{application.NewService(manager), application.NewService(notifier), application.NewService(overlay)},
 		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 	})
 	manager.app = app
+	overlay.app = app
+	overlay.notify = notifier
+	overlay.createMain()
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "Rune Toolbox",
 		Name:  "main",
@@ -70,6 +82,7 @@ func main() {
 	})
 	menu := app.NewMenu()
 	menu.Add("Open Rune Toolbox").OnClick(func(*application.Context) { show() })
+	menu.Add("Open Overlay").OnClick(func(*application.Context) { overlay.Show() })
 	menu.AddSeparator()
 	menu.Add("Quit").OnClick(func(*application.Context) { app.Quit() })
 	tray.SetMenu(menu)

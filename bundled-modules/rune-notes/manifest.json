@@ -1,0 +1,28 @@
+{
+  "id": "rune-notes",
+  "name": "Заметки",
+  "description": "Черновик и сохранение заметок в Markdown",
+  "version": "0.1.0",
+  "icon": "notebook-pen",
+  "type": "widget",
+  "autostart": false,
+  "overlay": {
+    "entry": "overlay/index.html",
+    "width": 360,
+    "height": 260,
+    "pinnable": true,
+    "transparent": true,
+    "quick_actions": []
+  },
+  "actions": [],
+  "settings_schema": [
+    {
+      "key": "notes_dir",
+      "label": "Папка заметок",
+      "type": "path",
+      "mode": "dir",
+      "default": "%USERPROFILE%/Documents/RuneNotes",
+      "description": "Сюда сохраняются файлы .md и .txt"
+    }
+  ]
+}

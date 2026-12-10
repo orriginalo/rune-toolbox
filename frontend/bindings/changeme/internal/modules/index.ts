@@ -9,6 +9,7 @@ export type {
     Manifest,
     ModuleUI,
     Notification,
+    Overlay,
     Progress,
     ScanResult,
     Snapshot,

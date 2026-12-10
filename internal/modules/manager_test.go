@@ -20,6 +20,10 @@ func TestModuleWorker(t *testing.T) {
 	}
 	args := os.Args
 	mode := args[len(args)-1]
+	if mode == "payload" {
+		fmt.Println(os.Getenv("TOOLBOX_PAYLOAD"))
+		os.Exit(0)
+	}
 	if mode == "failure" {
 		fmt.Println(`@@HUB:{"type":"status","state":"err","text":"Port already in use"}`)
 		os.Exit(1)

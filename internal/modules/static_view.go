@@ -32,9 +32,11 @@ func (m *Manager) closeStaticView(id string) {
 }
 
 func (m *Manager) staticModuleView(record *record) (ViewInfo, error) {
-	id, entry := record.manifest.ID, record.manifest.UI.Entry
+	return m.staticViewFor(record.manifest.ID, record.dir, record.manifest.UI.Entry, false)
+}
+func (m *Manager) staticViewFor(id, dir, entry string, overlay bool) (ViewInfo, error) {
 	if view := m.views[id]; view != nil {
-		if view.dir == record.dir && view.entry == entry {
+		if view.dir == dir && view.entry == entry {
 			if err := checkStaticEntry(view.root, path.Base(entry)); err != nil {
 				return ViewInfo{}, err
 			}
@@ -42,7 +44,7 @@ func (m *Manager) staticModuleView(record *record) (ViewInfo, error) {
 		}
 		m.closeStaticView(id)
 	}
-	moduleRoot, err := os.OpenRoot(record.dir)
+	moduleRoot, err := os.OpenRoot(dir)
 	if err != nil {
 		return ViewInfo{}, fmt.Errorf("open module directory: %w", err)
 	}
@@ -63,11 +65,11 @@ func (m *Manager) staticModuleView(record *record) (ViewInfo, error) {
 	host := listener.Addr().String()
 	prefix := "/" + rand.Text() + "/"
 	server := &http.Server{
-		Handler:           staticUIHandler(root, host, prefix),
+		Handler:           overlayHandler(staticUIHandler(root, host, prefix), overlay, prefix, host),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       30 * time.Second,
 	}
-	view := &staticView{server: server, root: root, dir: record.dir, entry: entry,
+	view := &staticView{server: server, root: root, dir: dir, entry: entry,
 		url: "http://" + host + prefix + url.PathEscape(path.Base(entry))}
 	m.views[id] = view
 	go func() { _ = server.Serve(listener) }()

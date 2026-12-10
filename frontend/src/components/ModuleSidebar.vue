@@ -23,13 +23,13 @@ defineEmits<{ select: [id: string]; reload: []; settings: [] }>()
         type="button"
         class="sidebar-item module-item"
         :aria-current="!hubOpen && selectedId === module.id ? 'page' : undefined"
-        :title="module.type === 'utility' && !states[module.id].progress?.running ? module.name : states[module.id].status.text"
+        :title="!['service', 'hybrid'].includes(module.type) && !states[module.id].progress?.running ? module.name : states[module.id].status.text"
         @click="$emit('select', module.id)"
       >
         <component :is="moduleIcon(module.icon)" :size="16" :stroke-width="1.75" aria-hidden="true" />
         <span>{{ module.name }}</span>
-        <span v-if="module.type !== 'utility' || states[module.id].progress?.running" class="status-dot" :data-state="module.type === 'utility' ? 'warn' : states[module.id].status.state" aria-hidden="true"></span>
-        <span v-if="module.type !== 'utility' || states[module.id].progress?.running" class="a11y-only">{{ states[module.id].status.text }}</span>
+        <span v-if="['service', 'hybrid'].includes(module.type) || states[module.id].progress?.running" class="status-dot" :data-state="module.type === 'utility' ? 'warn' : states[module.id].status.state" aria-hidden="true"></span>
+        <span v-if="['service', 'hybrid'].includes(module.type) || states[module.id].progress?.running" class="a11y-only">{{ states[module.id].status.text }}</span>
       </button>
     </nav>
 

@@ -11,6 +11,7 @@ export interface Action {
 }
 
 export interface Event {
+    "data"?: any;
     "moduleID": string;
     "revision": number;
     "kind": string;
@@ -42,6 +43,7 @@ export interface Log {
 }
 
 export interface Manifest {
+    "overlay"?: Overlay | null;
     "id": string;
     "name": string;
     "description": string;
@@ -67,6 +69,16 @@ export interface Notification {
     "level": string;
     "title": string;
     "body": string;
+}
+
+export interface Overlay {
+    "entry"?: string;
+    "width": number;
+    "height": number;
+    "pinnable": boolean;
+    "transparent": boolean;
+    "quick_toggle": boolean;
+    "quick_actions": string[] | null;
 }
 
 export interface Progress {

@@ -1,0 +1,80 @@
+body {
+  height: 100vh;
+  background: transparent;
+}
+.timer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 12px 14px;
+}
+.time {
+  display: block;
+  font:
+    44px/1.05 "Rune Mono",
+    ui-monospace,
+    monospace;
+  letter-spacing: -0.05em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.presets,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+button,
+input {
+  min-height: 26px;
+  border: 1px solid #32323e;
+  border-radius: 5px;
+  background: var(--surface);
+  padding: 3px 8px;
+  font-size: 12px;
+}
+button:hover {
+  background: #1e1e25;
+}
+.presets input {
+  width: 74px;
+  min-width: 0;
+  margin-left: auto;
+  background: var(--bg);
+  font-family: "Rune Mono", monospace;
+}
+#start {
+  background: var(--accent);
+  border-color: var(--accent);
+  min-width: 74px;
+}
+.progress {
+  height: 3px;
+  background: #24242c;
+  overflow: hidden;
+}
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+}
+#status {
+  color: var(--muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body[data-pinned="true"] .timer[data-running="true"] .presets,
+body[data-pinned="true"] .timer[data-running="true"] #reset {
+  display: none;
+}
+body[data-pinned="true"] .timer[data-running="true"] {
+  align-items: center;
+}
+body[data-pinned="true"] .timer[data-running="true"] .progress {
+  width: 100%;
+}

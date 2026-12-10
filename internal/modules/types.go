@@ -30,7 +30,17 @@ type Field struct {
 	Options     []string `json:"options,omitempty"`
 	Default     any      `json:"default"`
 }
+type Overlay struct {
+	Entry        string   `json:"entry,omitempty"`
+	Width        int      `json:"width"`
+	Height       int      `json:"height"`
+	Pinnable     bool     `json:"pinnable"`
+	Transparent  bool     `json:"transparent"`
+	QuickToggle  bool     `json:"quick_toggle"`
+	QuickActions []string `json:"quick_actions"`
+}
 type Manifest struct {
+	Overlay        *Overlay  `json:"overlay,omitempty"`
 	ID             string    `json:"id"`
 	Name           string    `json:"name"`
 	Description    string    `json:"description"`
@@ -83,6 +93,7 @@ type Notification struct {
 	Body  string `json:"body"`
 }
 type Event struct {
+	Data         any           `json:"data,omitempty"`
 	ModuleID     string        `json:"moduleID"`
 	Revision     uint64        `json:"revision"`
 	Kind         string        `json:"kind"`
@@ -97,7 +108,7 @@ func validateManifest(m *Manifest) error {
 	if !validID.MatchString(m.ID) || m.Name == "" {
 		return fmt.Errorf("manifest requires a valid id and name")
 	}
-	if m.Type != "utility" && m.Type != "service" && m.Type != "hybrid" {
+	if m.Type != "utility" && m.Type != "service" && m.Type != "hybrid" && m.Type != "widget" {
 		return fmt.Errorf("unknown module type %q", m.Type)
 	}
 	if m.UI != nil {
@@ -105,8 +116,38 @@ func validateManifest(m *Manifest) error {
 			return err
 		}
 	}
-	if m.Command == "" && (m.Type != "utility" || m.UI == nil || m.UI.Type != "static" || len(m.Actions) != 0 || m.Autostart) {
-		return fmt.Errorf("command is required except for a static utility without actions or autostart")
+	if m.Overlay != nil {
+		o := m.Overlay
+		if o.Entry != "" {
+			if err := (ModuleUI{Type: "static", Entry: o.Entry}).validate(); err != nil {
+				return err
+			}
+		}
+		if o.Entry == "" && !o.QuickToggle && len(o.QuickActions) == 0 {
+			return fmt.Errorf("overlay requires entry or quick controls")
+		}
+		if o.QuickToggle && m.Type != "service" && m.Type != "hybrid" {
+			return fmt.Errorf("quick_toggle requires a service or hybrid")
+		}
+		if o.Width == 0 {
+			o.Width = 340
+		}
+		if o.Height == 0 {
+			o.Height = 220
+		}
+		if o.Width < 180 || o.Width > 1200 || o.Height < 100 || o.Height > 1000 {
+			return fmt.Errorf("overlay size out of range")
+		}
+		if o.QuickActions == nil {
+			o.QuickActions = []string{}
+		}
+	}
+	if m.Type == "widget" && (m.Command != "" || m.Overlay == nil || m.Overlay.Entry == "" || len(m.Actions) > 0 || m.Autostart) {
+		return fmt.Errorf("widget must have overlay entry and no process/actions/autostart")
+	}
+	uiOnly := m.Type == "widget" || (m.Type == "utility" && ((m.UI != nil && m.UI.Type == "static") || (m.Overlay != nil && m.Overlay.Entry != "")))
+	if m.Command == "" && (!uiOnly || len(m.Actions) != 0 || m.Autostart) {
+		return fmt.Errorf("command is required except for UI-only modules")
 	}
 	if m.Actions == nil {
 		m.Actions = []Action{}
@@ -132,6 +173,13 @@ func validateManifest(m *Manifest) error {
 		}
 		if a.Args == nil {
 			a.Args = []string{}
+		}
+	}
+	if m.Overlay != nil {
+		for _, id := range m.Overlay.QuickActions {
+			if !seen[id] {
+				return fmt.Errorf("unknown overlay action %q", id)
+			}
 		}
 	}
 	seen = map[string]bool{}

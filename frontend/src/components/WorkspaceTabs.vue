@@ -5,8 +5,8 @@ import type { ModuleTab } from '../modules/navigation'
 
 const props = defineProps<{ tabs: ModuleTab[] }>()
 const selected = defineModel<ModuleTab>({ required: true })
-const icons = { View: PanelsTopLeft, Actions: Play, Settings: Settings2, Console: Terminal }
-const labels = { View: 'Интерфейс', Actions: 'Действия', Settings: 'Настройки', Console: 'Консоль' }
+const icons = { Overlay: PanelsTopLeft, View: PanelsTopLeft, Actions: Play, Settings: Settings2, Console: Terminal }
+const labels = { Overlay: 'Виджет', View: 'Интерфейс', Actions: 'Действия', Settings: 'Настройки', Console: 'Консоль' }
 
 function moveFocus(event: KeyboardEvent, tab: ModuleTab) {
   const index = props.tabs.indexOf(tab)

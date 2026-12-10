@@ -77,7 +77,7 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 		if err == nil && manifest.ID != entry.Name() {
 			err = errors.New("manifest id must match its module directory")
 		}
-		if err == nil && manifest.Type != "utility" {
+		if err == nil && (manifest.Type == "service" || manifest.Type == "hybrid") {
 			manifest.Autostart, err = readAutostart(dir, manifest.Autostart)
 		}
 		var config map[string]any
@@ -115,11 +115,12 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 				if err := m.stop(current, true); err != nil {
 					return result, err
 				}
-				restart = manifest.Type != "utility"
+				restart = (manifest.Type == "service" || manifest.Type == "hybrid")
 			}
 		}
-		if current != nil && !reflect.DeepEqual(current.manifest.UI, manifest.UI) {
+		if current != nil && (!reflect.DeepEqual(current.manifest.UI, manifest.UI) || !reflect.DeepEqual(current.manifest.Overlay, manifest.Overlay)) {
 			m.closeStaticView(manifest.ID)
+			m.closeStaticView("overlay:" + manifest.ID)
 		}
 		m.mu.Lock()
 		if current == nil {
@@ -130,7 +131,7 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 		current.state.Settings = config
 		m.publishStateLocked(current)
 		m.mu.Unlock()
-		if restart || (newlyDiscovered && manifest.Autostart && manifest.Type != "utility") {
+		if restart || (newlyDiscovered && manifest.Autostart && (manifest.Type == "service" || manifest.Type == "hybrid")) {
 			if err := m.start(current, nil); err != nil {
 				result.Issues = append(result.Issues, manifest.ID+": "+err.Error())
 			}
@@ -149,6 +150,7 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 			return result, err
 		}
 		m.closeStaticView(record.manifest.ID)
+		m.closeStaticView("overlay:" + record.manifest.ID)
 		m.mu.Lock()
 		delete(m.records, record.manifest.ID)
 		m.mu.Unlock()
@@ -247,7 +249,7 @@ func (m *Manager) StartService(id string) error {
 	if err != nil {
 		return err
 	}
-	if record.manifest.Type == "utility" {
+	if record.manifest.Type != "service" && record.manifest.Type != "hybrid" {
 		return errors.New("utility modules expose actions, not a service")
 	}
 	return m.start(record, nil)

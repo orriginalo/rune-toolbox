@@ -92,7 +92,7 @@
 
 ## PC Control (`modules/pc-control`)
 
-Версия `0.3.0`, тип `service`, запуск `./pc-control.exe`, без `ui` и actions. Основной сценарий: заполнить настройки Toolbox → включить тумблер → `/start` в личном чате с ботом.
+Версия `0.4.0`, тип `service`, запуск `./pc-control.exe`, без `ui`; действие `audio_status` (`--diagnose`) читает аудио. `overlay.quick_toggle` и `quick_actions` дают авто-карточку. Основной сценарий: заполнить настройки Toolbox → включить тумблер → `/start` в личном чате с ботом.
 
 Реализованы громкость/±10%/mute, блокировка Windows, скриншот основного монитора. Один текстовый пульт: `/start` всегда отправляет новый пульт; `/panel` и `/newpanel` убраны; `/lock` и `/screen` доступны командами. Фото отправляются отдельно, с кнопками замены через editMessageMedia и удаления. Текущий аудиовыход показан по имени; переключение выходов пока только предусмотрено портом AudioOutputs.
 
@@ -132,3 +132,24 @@
 
 
 После правок обновлять владельца логики, пути, точки входа, запуск, порты и известные ограничения. При расхождении карты и кода уточнить карту по коду. Не хранить здесь PID, временные сессии, реальные токены, содержимое config.json или SQLite.
+
+## Overlay (Toolbox 0.7.0)
+
+| Ответственность | Файлы |
+|---|---|
+| Второе окно, хоткей Ctrl+Shift+R, pins, blur/Escape, bridge RPC и уведомления | overlay_service.go; регистрация сервиса и tray Open Overlay — main.go |
+| Windows HWND, opacity и временный click-through | overlay_native_windows.go; на других платформах overlay_native_other.go имеет только fallback кликов |
+| Атомарные preferences, pins/alarms/dedup | internal/overlay/store.go, %APPDATA%/RuneToolbox/overlay_state.json |
+| Манифест overlay, тип widget, ограничения | internal/modules/types.go |
+| Раздача HTML, инжекция CSS/JS, данные, сохранение заметок, action payload | internal/modules/overlay.go, overlay_bridge.js, overlay-fonts; static_view.go использует отдельный overlay origin и namespace overlay:ID |
+| Первый запуск встроенных UI-only модулей | bundled_modules.go, bundled-modules/rune-timer и rune-notes; копирование в module root только при отсутствии каталога |
+| Отдельная Vue-поверхность | main.ts → overlay/OverlayRoot.vue по query surface=overlay или pinned&module=ID |
+| UI авто-карточки и custom iframe | overlay/ModuleOverlay.vue, WidgetFrame.vue; source/origin checks и опасные действия с подтверждением |
+| Управление хоткеем | overlay/OverlaySettings.vue, встроен в настройки хаба |
+| Дизайн | overlay/overlay.css, shared DESIGN.md раздел Rune Overlay |
+
+Обычный static ui остаётся theme-only; overlay.entry дополнительно получает RuneOverlay. Widget без command не запускает процесс и не участвует в autostart. runAction передаёт ограниченный JSON в TOOLBOX_PAYLOAD. get/setSetting: config schema через SaveConfig; произвольные ключи — .data/overlay.json. Файлы сохраняются только в папку, заданную path/dir настройкой. См. полный API в shared MODULE_SPEC.md.
+
+Таймер UI-only0.1.0: wall-clock deadline, синхронизация состояния между iframe, core alarm с восстановлением и dedup уведомлений. Заметки UI-only0.1.0: durable scratchpad на каждый ввод, Ctrl+Enter в notes_dir, очистка только после успешной записи. Установленные копии лежат ../modules/rune-timer и rune-notes; исходники выпуска — bundled-modules. Bootstrap не обновляет уже установленную копию.
+
+Проверки: go test ./... включает descriptor/bridge/files/payload/storage/notifications/alarms/bootstrap. Headless браузерный проход через реальный Go bridge проверил черновик после reload, Markdown, custom timer, compact pinned DOM, pause/reset/notification. Нативная проверка была прервана пользователем Esc: восстановление координат, opacity и click-through требуют отдельной живой проверки. Не считать браузерный pinned DOM проверкой WinAPI.

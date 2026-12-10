@@ -1,0 +1,19 @@
+{
+  "id": "rune-timer",
+  "name": "Таймер",
+  "description": "Быстрый таймер и рабочие сессии",
+  "version": "0.1.0",
+  "icon": "timer",
+  "type": "widget",
+  "autostart": false,
+  "overlay": {
+    "entry": "overlay/index.html",
+    "width": 260,
+    "height": 150,
+    "pinnable": true,
+    "transparent": true,
+    "quick_actions": []
+  },
+  "actions": [],
+  "settings_schema": []
+}

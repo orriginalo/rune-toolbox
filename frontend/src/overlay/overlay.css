@@ -1,0 +1,214 @@
+@layer components {
+  :root.overlay-surface {
+    background: transparent;
+  }
+  .overlay-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--color-bg-base) 92%, transparent);
+    backdrop-filter: blur(18px);
+    color: var(--color-text-primary);
+  }
+  .overlay-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 36px;
+    padding: 0 6px 0 14px;
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+  .widget-drag {
+    --wails-draggable: drag;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 500;
+    user-select: none;
+  }
+  .overlay-header kbd {
+    color: var(--color-text-secondary);
+    font: 11px var(--font-mono);
+  }
+  .widget-button {
+    --wails-draggable: no-drag;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--color-text-secondary);
+  }
+  .widget-button:hover {
+    color: var(--color-text-primary);
+    background: var(--color-bg-hover);
+  }
+  .widget-button[aria-pressed="true"] {
+    color: var(--color-accent-hover);
+  }
+  .overlay-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
+  .overlay-nav {
+    width: 180px;
+    flex: none;
+    padding: 10px 6px;
+    overflow: auto;
+    border-right: 1px solid var(--color-border-subtle);
+  }
+  .overlay-nav-row {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    margin-bottom: 3px;
+  }
+  .overlay-nav-item {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 8px;
+    text-align: left;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+  }
+  .overlay-nav-item span:not(.status-dot) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .overlay-nav-item:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text-primary);
+  }
+  .overlay-nav-item[aria-current="page"] {
+    background: var(--color-accent-subtle);
+    color: var(--color-text-primary);
+  }
+  .overlay-nav-item .status-dot {
+    margin-left: auto;
+  }
+  .overlay-preview {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .overlay-widget-host {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+  .widget-frame-wrap {
+    display: flex;
+    height: 100%;
+    width: 100%;
+    min-height: 0;
+  }
+  .overlay-frame {
+    background: transparent;
+  }
+  .auto-widget {
+    height: 100%;
+    padding: 16px;
+    overflow: auto;
+  }
+  .auto-widget-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .auto-widget-header h2 {
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .auto-widget-header p,
+  .overlay-empty {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+  }
+  .auto-widget .action-row {
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px;
+  }
+  .auto-widget .action-button {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .overlay-error {
+    padding: 6px 10px;
+    color: var(--color-status-warn);
+    font-size: 12px;
+  }
+  .overlay-empty {
+    padding: 16px;
+  }
+  .pinned-shell {
+    border-radius: 6px;
+  }
+  .pinned-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 32px;
+    flex: none;
+    padding: 3px 4px;
+    opacity: 0;
+    transition: opacity 140ms var(--motion-ease);
+  }
+  .pinned-shell:hover .pinned-toolbar,
+  .pinned-shell:focus-within .pinned-toolbar,
+  .pinned-shell.overlay-open .pinned-toolbar {
+    opacity: 1;
+  }
+  .pinned-toolbar .widget-drag span {
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .opacity-control {
+    --wails-draggable: no-drag;
+    display: flex;
+    width: 60px;
+    flex: none;
+  }
+  .opacity-control input {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--color-accent);
+  }
+  .overlay-settings {
+    margin-bottom: 24px;
+  }
+  .hotkey-field {
+    display: flex;
+    gap: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pinned-toolbar {
+      transition: none;
+    }
+  }
+}

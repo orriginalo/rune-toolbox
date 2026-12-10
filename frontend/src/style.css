@@ -77,7 +77,20 @@
   }
 
   .app-shell { display: flex; flex-direction: column; block-size: 100dvh; }
-  .app-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); flex: 1; min-block-size: 0; }
+  .app-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); flex: 1; min-block-size: 0; transition: grid-template-columns 200ms var(--motion-ease); }
+  .app-body > .sidebar { min-inline-size: 0; overflow: hidden; }
+  .app-body > .sidebar > * { min-inline-size: 219px; }
+  .module-focused .app-body { grid-template-columns: 0px minmax(0, 1fr); }
+  .masthead-collapse { display: grid; grid-template-rows: 1fr; flex: none; transition: grid-template-rows 200ms var(--motion-ease); }
+  .masthead-clip { min-block-size: 0; overflow: hidden; }
+  .module-focused .masthead-collapse { grid-template-rows: 0fr; }
+  .focus-expand { margin-inline-start: auto; }
+  .titlebar-drag { min-inline-size: 0; }
+  .titlebar-focus { display: flex; align-items: center; gap: 12px; min-inline-size: 0; }
+  .titlebar-focus-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-primary); font-weight: 500; }
+  .focus-back { --wails-draggable: no-drag; display: inline-flex; align-items: center; gap: 6px; flex: none; min-block-size: 28px; padding-inline: 6px; border: 0; border-radius: 4px; background: transparent; color: var(--color-text-secondary); font-size: 12px; }
+  .focus-back:hover { color: var(--color-text-primary); background: var(--color-bg-hover); }
+  @media (prefers-reduced-motion: reduce) { .app-body, .masthead-collapse { transition: none; } }
 
   .titlebar {
     display: flex;

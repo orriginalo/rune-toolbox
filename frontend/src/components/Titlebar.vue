@@ -1,17 +1,24 @@
 <script setup lang="ts">
-import { Minus, X } from 'lucide-vue-next'
+import { ArrowLeft, Minus, X } from 'lucide-vue-next'
 import { Browser } from '@wailsio/runtime'
 import { version } from '../../package.json'
+import type { Status } from '../modules/types'
 
 const authorURL = 'https://github.com/orriginalo'
 
-defineEmits<{ minimize: []; tray: [] }>()
+defineProps<{ focused?: boolean; moduleName?: string; status?: Status }>()
+defineEmits<{ minimize: []; tray: []; back: [] }>()
 </script>
 
 <template>
   <header class="titlebar">
     <div class="titlebar-drag">
-      <div class="titlebar-brand">
+      <div v-if="focused" class="titlebar-focus">
+        <button id="exit-module-focus" type="button" class="focus-back" @click="$emit('back')"><ArrowLeft :size="14" :stroke-width="1.75" aria-hidden="true" />Назад</button>
+        <span class="titlebar-focus-name">{{ moduleName }}</span>
+        <span v-if="status" class="status-dot" :data-state="status.state" role="img" :aria-label="status.text" :title="status.text"></span>
+      </div>
+      <div v-else class="titlebar-brand">
         <span class="titlebar-name">Rune Toolbox</span>
         <span class="font-mono text-text-secondary">v{{ version }}</span>
         <a class="titlebar-author" :href="authorURL" target="_blank" rel="noopener noreferrer" aria-label="by runedeluxe — профиль GitHub в браузере" @click.prevent="Browser.OpenURL(authorURL)">by runedeluxe</a>

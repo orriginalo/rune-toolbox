@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { FolderOpen, Settings, X } from 'lucide-vue-next'
+import { computed, nextTick, ref, watch } from 'vue'
+import { FolderOpen, Maximize, Settings, X } from 'lucide-vue-next'
 import { hideWindow, minimizeWindow } from './desktop'
 import { useModuleHub } from './modules/useModuleHub'
 import { moduleTabs, type ModuleTab } from './modules/navigation'
@@ -27,6 +27,15 @@ const tabs = computed(() => moduleTabs(selected.value))
 const tab = ref<ModuleTab>('Console')
 const hubOpen = ref(false)
 const autoScroll = ref(true)
+const focused = ref(false)
+const canFocus = computed(() => !hubOpen.value && !!selected.value && (tab.value === 'View' || tab.value === 'Overlay'))
+watch([selectedId, tab, hubOpen], () => { focused.value = false })
+watch(canFocus, (allowed) => { if (!allowed) focused.value = false })
+async function setFocus(value: boolean) {
+  focused.value = value
+  await nextTick()
+  document.getElementById(value ? 'exit-module-focus' : 'enter-module-focus')?.focus({ preventScroll: true })
+}
 
 watch(modules, () => {
   if (!modules.value.some(({ id }) => id === selectedId.value)) {
@@ -49,10 +58,11 @@ async function windowAction(action: () => Promise<void>) {
 </script>
 
 <template>
-  <div class="app-shell">
-    <Titlebar @minimize="windowAction(minimizeWindow)" @tray="windowAction(hideWindow)" />
+  <div class="app-shell" :class="{ 'module-focused': focused }">
+    <Titlebar :focused="focused" :module-name="selected?.name" :status="state?.status" @back="setFocus(false)" @minimize="windowAction(minimizeWindow)" @tray="windowAction(hideWindow)" />
     <div class="app-body">
       <ModuleSidebar
+        :inert="focused"
         :modules="modules" :states="states" :selected-id="selectedId"
         :hub-open="hubOpen" :reloading="reloading"
         @select="selectModule" @reload="reloadModules" @settings="hubOpen = true"
@@ -92,18 +102,25 @@ async function windowAction(action: () => Promise<void>) {
         </template>
 
         <template v-else-if="selected && state">
-          <div class="module-masthead" :class="{ 'has-banner': selected.banner }">
-            <img v-if="selected.banner" :src="selected.banner" class="module-banner" alt="" aria-hidden="true" />
-            <ModuleHeader :module="selected" />
-            <WorkspaceTabs v-model="tab" :tabs="tabs">
-              <div v-if="['service', 'hybrid'].includes(selected.type)" class="module-control">
-                <span id="service-status" class="service-status" role="status">
-                  <span class="status-dot" :data-state="state.status.state" aria-hidden="true"></span>
-                  {{ state.status.text }}
-                </span>
-                <ToggleSwitch :model-value="state.running" :label="'Запуск ' + selected.name" :disabled="pending[selected.id]" describedby="service-status" @update:model-value="toggleService(selected.id, $event)" />
+          <div class="masthead-collapse" :inert="focused">
+            <div class="masthead-clip">
+              <div class="module-masthead" :class="{ 'has-banner': selected.banner }">
+                <img v-if="selected.banner" :src="selected.banner" class="module-banner" alt="" aria-hidden="true" />
+                <ModuleHeader :module="selected" />
+                <WorkspaceTabs v-model="tab" :tabs="tabs">
+                  <div v-if="['service', 'hybrid'].includes(selected.type)" class="module-control">
+                    <span id="service-status" class="service-status" role="status">
+                      <span class="status-dot" :data-state="state.status.state" aria-hidden="true"></span>
+                      {{ state.status.text }}
+                    </span>
+                    <ToggleSwitch :model-value="state.running" :label="'Запуск ' + selected.name" :disabled="pending[selected.id]" describedby="service-status" @update:model-value="toggleService(selected.id, $event)" />
+                  </div>
+                  <button v-if="canFocus" id="enter-module-focus" type="button" class="control icon-button focus-expand" title="Режим фокуса" aria-label="Режим фокуса" @click="setFocus(true)">
+                    <Maximize :size="16" :stroke-width="1.75" aria-hidden="true" />
+                  </button>
+                </WorkspaceTabs>
               </div>
-            </WorkspaceTabs>
+            </div>
           </div>
           <div class="workspace-scroll" :class="{ 'workspace-console': tab === 'Console', 'workspace-view': tab === 'View' || tab === 'Overlay' }">
             <div :id="'panel-' + tab" :key="selected.id + tab" role="tabpanel" :aria-labelledby="'tab-' + tab" class="workspace-content content-width">

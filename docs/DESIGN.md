@@ -72,6 +72,10 @@ Desktop system utility hub inspired by **Microsoft PowerToys**, **Linear**, and 
 
 The titlebar brand has a 2px downward optical offset to center the IBM Plex Sans / JetBrains Mono glyphs against the window controls. The author link has a local -2px optical offset to align its smaller text with the name/version while preserving the 24px link target. The titlebar brand includes the name and version followed by a quiet `by runedeluxe` link to `https://github.com/orriginalo`. Reveal the link on brand hover or keyboard focus with a 200ms opacity transition, reserving its space to avoid layout shifts. The link opens in the system browser and is excluded from window dragging; reduced-motion disables its transition.
 
+### Module focus mode (0.10.0)
+
+On «Интерфейс» and «Виджет», a small Lucide Maximize button sits at the right of the navigation row. Focus mode collapses the sidebar from 220px to zero and the complete masthead (banner, title, navigation and service status) to zero height over 200ms. The embedded interface fills the workspace below the 36px titlebar. Keep the iframe mounted and its source unchanged throughout the transition. In the titlebar, replace the brand with «← Назад», the module name and an accessible live status dot; retain window dragging and Minimize/Close controls. Return restores the layout and keyboard focus to the expand button. Collapsed controls are inert. Focus mode resets on module/section changes and does not persist across launches; reduced-motion disables its transitions.
+
 ## 5. Components & Controls
 
 - **Icons:** lucide-vue-next, stroke width 1.75. Navigation icons are 16px, action icons are 18px.

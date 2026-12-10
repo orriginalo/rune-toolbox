@@ -6,23 +6,36 @@ import (
 	"fmt"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/w32"
+	"unsafe"
 )
 
-func overlayAppearance(window *application.WebviewWindow, opacity float64, clickThrough bool) error {
+func overlayAppearance(window *application.WebviewWindow, clickThrough bool) error {
 	var result error
 	application.InvokeSync(func() {
 		hwnd := w32.HWND(uintptr(window.NativeWindow()))
 		if hwnd == 0 {
 			return
 		}
-		style := w32.GetWindowLongPtr(hwnd, w32.GWL_EXSTYLE) | w32.WS_EX_LAYERED
+		// DWM's show/hide transition composites the entire transparent window
+		// before the web content, producing a bright fullscreen veil on hotkey.
+		// The HUD should appear immediately; do not change system-wide animations.
+		disabled := w32.BOOL(1)
+		if hr := w32.DwmSetWindowAttribute(hwnd, w32.DWMWA_TRANSITIONS_FORCEDISABLED, unsafe.Pointer(&disabled), unsafe.Sizeof(disabled)); hr < 0 {
+			result = fmt.Errorf("disable HUD window transition: HRESULT 0x%08x", uint32(hr))
+		}
+		previous := w32.GetWindowLongPtr(hwnd, w32.GWL_EXSTYLE)
+		style := previous | w32.WS_EX_LAYERED
 		if clickThrough {
 			style |= w32.WS_EX_TRANSPARENT | w32.WS_EX_NOACTIVATE
 		} else {
 			style &^= w32.WS_EX_TRANSPARENT | w32.WS_EX_NOACTIVATE
 		}
-		w32.SetWindowLongPtr(hwnd, w32.GWL_EXSTYLE, style)
-		if !w32.SetLayeredWindowAttributes(hwnd, 0, byte(opacity*255), w32.LWA_ALPHA) {
+		if style != previous {
+			w32.SetWindowLongPtr(hwnd, w32.GWL_EXSTYLE, style)
+		}
+		// Per-widget opacity is CSS. Initialise native alpha once; repeatedly
+		// resetting it on every state event invalidates the composition surface.
+		if previous&w32.WS_EX_LAYERED == 0 && !w32.SetLayeredWindowAttributes(hwnd, 0, 255, w32.LWA_ALPHA) {
 			result = fmt.Errorf("Windows could not change widget opacity")
 		}
 	})

@@ -14,5 +14,4 @@ import OverlayRoot from './overlay/OverlayRoot.vue'
 import './overlay/overlay.css'
 
 const surface = new URLSearchParams(location.search).get('surface')
-if (surface === 'overlay') document.documentElement.classList.add('overlay-surface')
 createApp(surface === 'overlay' ? OverlayRoot : App).mount('#app')

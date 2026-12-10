@@ -59,7 +59,7 @@ func (o *OverlayService) createMain() {
 		Title: "Rune Overlay", Name: "overlay", Width: 1280, Height: 720, Hidden: true,
 		Frameless: true, DisableResize: true, AlwaysOnTop: true,
 		BackgroundType: application.BackgroundTypeTransparent, BackgroundColour: application.NewRGBA(0, 0, 0, 0),
-		Windows: application.WindowsWindow{HiddenOnTaskbar: true, WebView2CompositionHosting: true}, URL: "/?surface=overlay",
+		Windows: application.WindowsWindow{HiddenOnTaskbar: true, WebView2CompositionHosting: true, DisableFramelessWindowDecorations: true, Theme: application.Dark}, URL: "/?surface=overlay",
 	})
 	o.main.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) { e.Cancel(); o.Hide() })
 	o.main.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
@@ -132,7 +132,11 @@ func (o *OverlayService) fitMonitor() {
 	if screen == nil {
 		return
 	}
-	o.main.SetBounds(screen.Bounds)
+	// SetBounds also refreshes the native layered surface. Leave an unchanged
+	// monitor alone so toggling the HUD doesn't recreate its fullscreen backing.
+	if o.main.Bounds() != screen.Bounds {
+		o.main.SetBounds(screen.Bounds)
+	}
 	o.mu.Lock()
 	o.width = screen.Bounds.Width
 	o.height = screen.Bounds.Height
@@ -151,12 +155,13 @@ func (o *OverlayService) applyWindow() {
 		return
 	}
 	snapshot := o.Snapshot()
-	if err := overlayAppearance(o.main, 1, !snapshot.Interactive); err != nil {
+	if err := overlayAppearance(o.main, !snapshot.Interactive); err != nil {
 		o.app.Logger.Warn("HUD click-through", "error", err)
 	}
-	if snapshot.Visible {
+	visible := o.main.IsVisible()
+	if snapshot.Visible && !visible {
 		o.main.Show()
-	} else {
+	} else if !snapshot.Visible && visible {
 		o.main.Hide()
 	}
 	if !snapshot.Interactive {

@@ -160,3 +160,11 @@
 ## Ярлык меню «Пуск» (0.8.1)
 
 scripts/install-start-menu.ps1: с -Build собирает production в bin/release, обновляет ../rune-toolbox.exe и создаёт пользовательский Programs/Rune Toolbox.lnk через WScript.Shell. TargetPath/IconLocation указывают на production-exe, WorkingDirectory — корень RuneEcosystem. Это сохраняет соседний modules и не зависит от dev-сервера. Без -Build переустанавливает только ярлык; опциональный ExecutablePath задаёт другой путь. Не добавляет автозапуск Windows и не требует elevation.
+
+## Первые кадры HUD (0.8.2)
+
+Окно HUD отключает собственные DWM show/hide transitions (DWMWA_TRANSITIONS_FORCEDISABLED), системные настройки анимации не меняются. DisableFramelessWindowDecorations + dark theme относятся только к overlay. fitMonitor не вызывает SetBounds на тех же координатах; applyWindow вызывает Show/Hide лишь при реальной смене видимости. overlayAppearance меняет ExStyle только при отличии и инициализирует native alpha 255 только при добавлении WS_EX_LAYERED. Это убирает лишние fullscreen redraw/composition resets при каждом хоткее и RPC-обновлении. Сам scrim остаётся rgba(0,0,0,.45).
+
+frontend/index.html выбирает overlay-surface и прозрачный фон до загрузки модулей/CSS, а main.ts только монтирует Vue. Проверка с заблокированным main.ts подтверждает прозрачность html/body/#app до запуска Vue и тёмный bootstrap основного окна. Визуальный DWM-эффект требует проверки на целевой Windows; браузерный тест не подтверждает отсутствие субкадровой вспышки.
+
+Справка DWM: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute

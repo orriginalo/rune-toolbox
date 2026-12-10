@@ -3,6 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Select the transparent surface before styles/modules load, including
+      // the first frame of a lazily initialised hidden WebView.
+      if (new URLSearchParams(location.search).get('surface') === 'overlay') {
+        document.documentElement.classList.add('overlay-surface')
+      }
+    </script>
+    <style>
+      html { background: #0e0e11; color-scheme: dark; }
+      html.overlay-surface, html.overlay-surface body, html.overlay-surface #app { background: transparent; }
+    </style>
     <link rel="icon" href="data:," />
     <title>Rune Toolbox</title>
   </head>

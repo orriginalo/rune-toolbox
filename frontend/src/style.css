@@ -34,6 +34,27 @@
   }
 
   *, *::before, *::after { box-sizing: border-box; }
+  /* Native scrolling, with a quiet thumb shared by the shell and console. */
+  * { scrollbar-width: thin; scrollbar-color: var(--color-text-muted) transparent; }
+  @supports selector(::-webkit-scrollbar) {
+    * { scrollbar-width: auto; scrollbar-color: auto; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      border: 3px solid transparent;
+      border-radius: 6px;
+      background: var(--color-text-muted);
+      background-clip: padding-box;
+      min-height: 32px;
+    }
+    ::-webkit-scrollbar-thumb:hover { background-color: var(--color-text-secondary); }
+    ::-webkit-scrollbar-thumb:active { background-color: var(--color-text-primary); }
+    ::-webkit-scrollbar-button { display: none; }
+  }
+  @media (forced-colors: active) {
+    * { scrollbar-color: auto; }
+    ::-webkit-scrollbar-thumb { background-color: ButtonText; }
+  }
   body { margin: 0; }
   h1, h2, h3, p { margin: 0; }
   button, input, select { font: inherit; color: inherit; }
@@ -363,6 +384,7 @@
   .select-field svg { position: absolute; inset: 8px 8px auto auto; pointer-events: none; color: var(--color-text-secondary); }
   .path-field { display: flex; gap: 6px; }
   .field-error { margin-block-start: 4px; color: var(--color-status-err); font-size: 12px; }
+  .settings-group + .settings-group { margin-block-start: 24px; }
   .settings-footer { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
   .settings-footer > span { margin-inline-end: auto; font-size: 12px; }
 

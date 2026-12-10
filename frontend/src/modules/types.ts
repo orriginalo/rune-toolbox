@@ -2,6 +2,7 @@ type FieldBase = {
   key: string
   label: string
   description?: string
+  category?: string
 }
 
 export type SettingsField = FieldBase & (

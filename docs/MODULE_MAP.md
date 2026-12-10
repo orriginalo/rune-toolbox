@@ -44,7 +44,7 @@
 | Какие вкладки доступны | `frontend/src/modules/navigation.ts`: `moduleTabs`; отображение — `components/WorkspaceTabs.vue` |
 | Встроенный веб-интерфейс | `frontend/src/components/ModuleView.vue`: ожидание сервера, iframe, передача темы |
 | Действия и подтверждения | `frontend/src/components/ModuleActions.vue` — текст кнопки берётся из `action.label` |
-| Настройки из схемы | `frontend/src/components/ModuleSettings.vue`, `SettingsField.vue`, `ToggleSwitch.vue` |
+| Настройки из схемы | `frontend/src/components/ModuleSettings.vue`, `SettingsField.vue`, `ToggleSwitch.vue`; необязательный `settings_schema[].category` группирует поля, один Save/Reset для всей формы |
 | Консоль / шапка / список модулей | `frontend/src/components/ConsolePanel.vue`, `ModuleHeader.vue`, `ModuleSidebar.vue` |
 | Цвета, шрифты, компоновка | `frontend/src/style.css` |
 | Синхронизация версии приложения | `scripts/version.mjs`; источник — `frontend/package.json` |
@@ -92,9 +92,11 @@
 
 ## PC Control (`modules/pc-control`)
 
-Версия `0.1.1`, тип `service`, запуск `./pc-control.exe`, без `ui` и actions. Основной сценарий: заполнить настройки Toolbox → включить тумблер → `/start` или `/panel` в личном чате с ботом.
+Версия `0.1.2`, тип `service`, запуск `./pc-control.exe`, без `ui` и actions. Основной сценарий: заполнить настройки Toolbox → включить тумблер → `/start` или `/panel` в личном чате с ботом.
 
 Реализованы громкость/±5%/mute, блокировка Windows, скриншот основного монитора. Текущий аудиовыход показан по имени; переключение выходов пока только предусмотрено портом AudioOutputs.
+
+Категории в манифесте: Telegram, Разрешённые функции, Прокси. Значения по-прежнему сохраняются плоско.
 
 Настройки: bot_token, owner_id, allow_volume, allow_lock, allow_screenshot, proxy_enabled/type/host/port/username/password. HTTP CONNECT и SOCKS5 поддерживают авторизацию и подключение без неё. Все запросы Bot API, включая фото, используют этот транспорт.
 

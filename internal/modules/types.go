@@ -16,6 +16,7 @@ type Action struct {
 	Confirm     string   `json:"confirm,omitempty"`
 }
 type Field struct {
+	Category    string   `json:"category,omitempty"`
 	Display     string   `json:"display,omitempty"`
 	Key         string   `json:"key"`
 	Label       string   `json:"label"`

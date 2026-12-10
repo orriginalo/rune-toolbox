@@ -20,6 +20,7 @@ export interface Event {
 }
 
 export interface Field {
+    "category"?: string;
     "display"?: string;
     "key": string;
     "label": string;

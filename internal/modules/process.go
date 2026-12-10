@@ -101,6 +101,9 @@ func (m *Manager) start(record *record, action *Action, payload ...string) error
 		record.service = run
 		record.state.Running = true
 		record.state.Status = Status{"ok", "Работает"}
+		if ui := record.manifest.UI; ui != nil && ui.Type != "static" {
+			record.state.Status = Status{"warn", "Запускается"}
+		}
 	} else {
 		record.action = run
 		record.state.ActionRunning = true

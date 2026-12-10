@@ -59,6 +59,7 @@
 
 1. `ScanModules` → `manifest.json` + `config.json` → snapshots → `useModuleHub` → список модулей и рабочая область.
 2. Тумблер → `StartService` / `StopService` → `Manager` → дерево процесса. Кнопка действия → `RunAction` → тот же executable с `default_args + action.args`.
+   Для служб с URL-интерфейсом начальный статус — warn «Запускается». Модуль передаёт ok через IPC после готовности сервера, поэтому создание процесса само по себе не включает зелёный индикатор.
 3. Процесс получает cwd модуля, `TOOLBOX_CONFIG` (путь к JSON) и `TOOLBOX_MODULE_DIR`. Обычные строки → консоль; `@@HUB:` JSON → progress/status/notify.
 4. Go отправляет `module:event` с `moduleID` и `revision`. Vue отсекает устаревшие ревизии и буферизует события во время сканирования.
 5. Сохранение формы → `SaveConfig` → JSON; работающий service/hybrid перезапускается.

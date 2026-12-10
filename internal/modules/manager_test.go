@@ -117,6 +117,38 @@ func fixture(t *testing.T, kind string) (*Manager, string, *[]Event, *sync.Mutex
 	}
 	return manager, dir, &events, lock
 }
+
+func TestWebServiceStartsPendingUntilReadyStatus(t *testing.T) {
+	manager, _, events, lock := fixture(t, "service")
+	manager.records["fixture"].manifest.UI = &ModuleUI{URL: "http://localhost:8000"}
+	if err := manager.StartService("fixture"); err != nil {
+		t.Fatal(err)
+	}
+	lock.Lock()
+	var initial *State
+	for _, event := range *events {
+		if event.State != nil && event.State.Running {
+			initial = event.State
+			break
+		}
+	}
+	lock.Unlock()
+	if initial == nil || initial.Status.State != "warn" || initial.Status.Text != "Запускается" {
+		t.Fatalf("unexpected initial state: %+v", initial)
+	}
+	manager.mu.Lock()
+	record := manager.records["fixture"]
+	run := record.service
+	manager.mu.Unlock()
+	manager.consume(record, run, `@@HUB:{"type":"status","state":"warn","text":"Запуск"}`, false)
+	manager.consume(record, run, `@@HUB:{"type":"status","state":"ok","text":"Доступен"}`, false)
+	manager.mu.Lock()
+	status := record.state.Status
+	manager.mu.Unlock()
+	if status.State != "ok" || status.Text != "Доступен" {
+		t.Fatalf("readiness status was not applied: %+v", status)
+	}
+}
 func waitFor(t *testing.T, predicate func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)

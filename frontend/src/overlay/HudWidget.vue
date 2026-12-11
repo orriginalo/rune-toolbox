@@ -155,7 +155,7 @@ onScopeDispose(() => {
     :aria-label="module.name"
     @pointerdown.capture="interactive && emit('select')"
   >
-    <header v-if="interactive" class="hud-widget-controls">
+    <header v-if="interactive" class="hud-widget-controls" :class="{ 'is-inside': rect.y < 40 }">
       <button
         v-if="arranging"
         class="hud-widget-drag"

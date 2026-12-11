@@ -11,16 +11,13 @@ export interface Viewport {
 export type Handle = "move" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw";
 
 export function clampRect(rect: Rect, viewport: Viewport): Rect {
-  const width = Math.max(180, Math.min(rect.width, 1600, viewport.width - 24));
-  const height = Math.max(
-    100,
-    Math.min(rect.height, 1200, viewport.height - 96),
-  );
+  const width = Math.min(viewport.width, Math.max(180, rect.width));
+  const height = Math.min(viewport.height, Math.max(100, rect.height));
   return {
     width,
     height,
-    x: Math.max(12, Math.min(rect.x, viewport.width - width - 12)),
-    y: Math.max(80, Math.min(rect.y, viewport.height - height - 12)),
+    x: Math.max(0, Math.min(rect.x, viewport.width - width)),
+    y: Math.max(0, Math.min(rect.y, viewport.height - height)),
   };
 }
 
@@ -37,18 +34,15 @@ export function transformRect(
   const right = x + width,
     bottom = y + height;
   if (handle.includes("e"))
-    width = Math.max(180, Math.min(1600, width + dx, viewport.width - x - 12));
+    width = Math.min(viewport.width - x, Math.max(180, width + dx));
   if (handle.includes("s"))
-    height = Math.max(
-      100,
-      Math.min(1200, height + dy, viewport.height - y - 12),
-    );
+    height = Math.min(viewport.height - y, Math.max(100, height + dy));
   if (handle.includes("w")) {
-    x = Math.max(12, Math.min(right - 180, Math.max(right - 1600, x + dx)));
+    x = Math.max(0, Math.min(right - Math.min(180, viewport.width), x + dx));
     width = right - x;
   }
   if (handle.includes("n")) {
-    y = Math.max(80, Math.min(bottom - 100, Math.max(bottom - 1200, y + dy)));
+    y = Math.max(0, Math.min(bottom - Math.min(100, viewport.height), y + dy));
     height = bottom - y;
   }
   return clampRect({ x, y, width, height }, viewport);

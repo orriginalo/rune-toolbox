@@ -90,7 +90,7 @@ func TestCanvasVisibilityAndBounds(t *testing.T) {
 		t.Fatal("disabled pin visible")
 	}
 	w = ClampWidget(Widget{X: -100, Y: 4000, Width: 1600, Height: 1200}, 800, 600)
-	if w.X < 0 || w.Y < 80 || w.X+w.Width > 800 || w.Y+w.Height > 600 {
+	if w.X < 0 || w.Y < 0 || w.X+w.Width > 800 || w.Y+w.Height > 600 {
 		t.Fatal("out-of-screen layout", w)
 	}
 }

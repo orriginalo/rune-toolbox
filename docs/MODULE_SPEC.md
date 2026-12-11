@@ -478,3 +478,7 @@ Windows Explorer file drag/drop now uses a registered OLE IDropTarget on the mai
 Install status adds source, processed_bytes and total_bytes. ZIP progress measures actual uncompressed bytes of selected module files (excluded data and wrapper files do not count). Activation remains a distinct phase. Repository download/build uses indeterminate feedback because there is no reliable common percentage. Failed imports never render a successful completion.
 
 The main sidebar supports pointer drag sorting from the left-hand grip with SortableJS (0.15.1), or Alt+Up/Down on a focused module. Order persists by module ID in shared data/rune-toolbox/module_order.json, independently from manifests; new modules append, absent IDs are ignored. Reordering does not move module files or affect overlay layout.
+
+### Overlay canvas bounds (Toolbox 0.15.3)
+
+Widget content may touch all four monitor edges and fill the complete overlay viewport. No toolbar/header safe area or 1600x1200 maximum is reserved; positions and sizes are clamped to the current monitor in CSS/DIP pixels. Near the upper edge the interactive widget controls move inside its content bounds; passive HUD still shows content only. Saved full-screen dimensions survive reopening and adapt to the active monitor.

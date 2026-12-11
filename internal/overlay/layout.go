@@ -6,14 +6,14 @@ type Definition struct {
 }
 
 // Positions are content bounds in CSS/DIP pixels relative to the active monitor.
-// Keep room above each widget for editing controls and for the HUD toolbar.
+// Editing controls do not reserve canvas space; widgets can fill the monitor.
 func ClampWidget(w Widget, width, height int) Widget {
-	width = max(240, width)
-	height = max(240, height)
-	w.Width = max(180, min(w.Width, 1600, width-24))
-	w.Height = max(100, min(w.Height, 1200, height-96))
-	w.X = max(12, min(w.X, width-w.Width-12))
-	w.Y = max(80, min(w.Y, height-w.Height-12))
+	width = max(1, width)
+	height = max(1, height)
+	w.Width = min(width, max(180, w.Width))
+	w.Height = min(height, max(100, w.Height))
+	w.X = max(0, min(w.X, width-w.Width))
+	w.Y = max(0, min(w.Y, height-w.Height))
 	return w
 }
 

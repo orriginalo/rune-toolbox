@@ -91,8 +91,8 @@ func Open(path string) (*Store, error) {
 	}
 	for id, p := range s.state.Widgets {
 		p.ModuleID = id
-		p.Width = max(180, min(1600, p.Width))
-		p.Height = max(100, min(1200, p.Height))
+		p.Width = max(180, p.Width)
+		p.Height = max(100, p.Height)
 		if math.IsNaN(p.Opacity) || p.Opacity < .3 || p.Opacity > 1 {
 			p.Opacity = 1
 		}

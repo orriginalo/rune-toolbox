@@ -343,7 +343,7 @@ func (o *OverlayService) SetWidgetOpacity(id string, opacity float64) error {
 	return o.updateWidget(id, func(w *state.Widget) error { w.Opacity = opacity; return nil })
 }
 func (o *OverlayService) SaveWidgetLayout(id string, x, y, width, height int) error {
-	if width < 180 || height < 100 || width > 1600 || height > 1200 {
+	if width < 180 || height < 100 {
 		return errors.New("недопустимый размер виджета")
 	}
 	vw, vh := o.viewport()

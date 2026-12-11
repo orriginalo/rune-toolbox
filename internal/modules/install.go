@@ -76,7 +76,7 @@ func (m *Manager) InstallDirectory(stage, id string) error {
 	os.Remove(old)
 	hadOld := false
 	if _, err = os.Stat(target); err == nil {
-		if err = os.Rename(target, old); err != nil {
+		if err = renameModuleDirectory(target, old); err != nil {
 			m.operations.Unlock()
 			if running {
 				_ = m.StartService(id)
@@ -85,9 +85,11 @@ func (m *Manager) InstallDirectory(stage, id string) error {
 		}
 		hadOld = true
 	}
-	if err = os.Rename(stage, target); err != nil {
+	if err = renameModuleDirectory(stage, target); err != nil {
 		if hadOld {
-			_ = os.Rename(old, target)
+			if rollbackErr := renameModuleDirectory(old, target); rollbackErr != nil {
+				err = errors.Join(err, fmt.Errorf("не удалось вернуть прежний модуль из %s: %w", old, rollbackErr))
+			}
 		}
 		m.operations.Unlock()
 		if running {
@@ -107,9 +109,12 @@ func (m *Manager) InstallDirectory(stage, id string) error {
 	}
 	if err != nil {
 		m.operations.Lock()
-		_ = os.Rename(target, stage)
-		if hadOld {
-			_ = os.Rename(old, target)
+		if moveErr := renameModuleDirectory(target, stage); moveErr != nil {
+			err = errors.Join(err, fmt.Errorf("не удалось убрать новую версию при откате: %w", moveErr))
+		} else if hadOld {
+			if rollbackErr := renameModuleDirectory(old, target); rollbackErr != nil {
+				err = errors.Join(err, fmt.Errorf("прежняя версия сохранена в %s, но откат не завершён: %w", old, rollbackErr))
+			}
 		}
 		m.operations.Unlock()
 		_, _ = m.ScanModules()
@@ -118,8 +123,11 @@ func (m *Manager) InstallDirectory(stage, id string) error {
 		startErr := m.StartService(id)
 		if err == nil && startErr != nil && hadOld {
 			m.operations.Lock()
-			_ = os.Rename(target, stage)
-			_ = os.Rename(old, target)
+			if moveErr := renameModuleDirectory(target, stage); moveErr != nil {
+				startErr = errors.Join(startErr, fmt.Errorf("не удалось убрать новую версию при откате: %w", moveErr))
+			} else if rollbackErr := renameModuleDirectory(old, target); rollbackErr != nil {
+				startErr = errors.Join(startErr, fmt.Errorf("прежняя версия сохранена в %s, но откат не завершён: %w", old, rollbackErr))
+			}
 			m.operations.Unlock()
 			_, _ = m.ScanModules()
 			_ = m.StartService(id)

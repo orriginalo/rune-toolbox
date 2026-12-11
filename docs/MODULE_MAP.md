@@ -250,3 +250,5 @@ Toolbox 0.14.2: ModuleSidebar is a permanent native drop target (module-sidebar-
 - `ModuleSidebar.vue` uses SortableJS fallback pointer sorting (180ms, reduced-motion aware), avoiding the native file-drop channel. Alt+Up/Down also reorders focused module rows. `module_order.go` stores the ID list atomically in data/rune-toolbox/module_order.json; newly discovered modules append to the current order. Save errors remain visible.
 
 Toolbox 0.15.1: SortableJS only starts pointer reordering from .module-drag-handle (GripVertical at the left of each module row); clicking the handle does not open the module. Alt+Up/Down remains available on focused rows.
+
+Toolbox 0.15.2: internal/modules/install_rename_windows.go retries directory swaps for up to 5s only on Windows access/sharing/lock failures; other platforms retain a single rename. Activation and rollback both use this helper; failed rollback is reported with the preserved previous-version directory instead of being ignored. No destination is deleted to force replacement.

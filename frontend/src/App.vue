@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { Events } from '@wailsio/runtime'
 import { FolderOpen, Maximize, Settings, X } from 'lucide-vue-next'
 import { hideWindow, minimizeWindow, toggleMaximizeWindow } from './desktop'
 import { useModuleHub } from './modules/useModuleHub'
@@ -27,6 +28,7 @@ const state = computed(() => selected.value ? states[selected.value.id] : undefi
 const tabs = computed(() => moduleTabs(selected.value))
 const tab = ref<ModuleTab>('Console')
 const hubOpen = ref(false)
+onScopeDispose(Events.On('module:archive-drop', () => { hubOpen.value = true }))
 const autoScroll = ref(true)
 const focused = ref(false)
 const canFocus = computed(() => !hubOpen.value && !!selected.value && (tab.value === 'View' || tab.value === 'Overlay'))

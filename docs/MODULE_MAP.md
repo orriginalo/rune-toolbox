@@ -240,3 +240,5 @@ Wails SingleInstance is keyed by the shared data root: a repeated Start Menu lau
 - ModuleInstaller.vue exposes one installation button with local ZIP / remote GitHub choices, a keyboard-accessible menu and a focused repository dialog. Wails owns DOM drop handling; no competing Vue drop.prevent handler.
 - module_drop_windows.go registers DragAcceptFiles on main runtime readiness, intercepts WM_DROPFILES for that HWND only, converts DPI coordinates and delegates to Wails DOM hit-testing. module_drop_other.go is the non-Windows no-op. Existing marked-target validation remains in main.go.
 - Validation includes Windows native-message delivery to the ZIP importer, DPI conversion tests, and menu/picker/remote-dialog flows.
+
+Toolbox 0.14.2: ModuleSidebar is a permanent native drop target (module-sidebar-drop); file drags show a temporary overlay above its contents. Both accepted targets route to the same importer. module:archive-drop opens Hub Settings for progress/errors and catalog refresh via ModuleInstaller.

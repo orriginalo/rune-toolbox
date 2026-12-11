@@ -467,4 +467,6 @@ The recovery tab now presents four compact contents rows, an accessible export t
 
 ### Windows file transport (Toolbox 0.14.1)
 
-The main composition-hosted window explicitly registers DragAcceptFiles after runtime readiness. Its WM_DROPFILES handler releases the HDROP handle, converts client coordinates to CSS pixels using the window DPI, and forwards paths through Wails DOM target detection. Only module-archive-drop accepts installation; the HUD and other regions remain excluded. Browser/WebView2 drops still use the standard Wails transport.
+The main composition-hosted window explicitly registers DragAcceptFiles after runtime readiness. Its WM_DROPFILES handler releases the HDROP handle, converts client coordinates to CSS pixels using the window DPI, and forwards paths through Wails DOM target detection. Only module-archive-drop and module-sidebar-drop accept installation; the HUD and other regions remain excluded. Browser/WebView2 drops still use the standard Wails transport.
+
+Toolbox 0.14.2 also accepts ZIP drops anywhere on the left sidebar, with a temporary file-drag hint. An accepted native drop opens Settings to show installation progress and errors. Existing IDs replace installed runtime code while preserving separate module data/configuration; a failed replacement rolls back.

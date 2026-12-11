@@ -92,8 +92,9 @@ func main() {
 	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) { manager.enableShellDrop() })
 	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		target := event.Context().DropTargetDetails()
-		if target != nil && target.ElementID == "module-archive-drop" {
+		if target != nil && (target.ElementID == "module-archive-drop" || target.ElementID == "module-sidebar-drop") {
 			manager.acceptArchiveDrop(event.Context().DroppedFiles())
+			app.Event.Emit("module:archive-drop")
 		}
 	})
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {

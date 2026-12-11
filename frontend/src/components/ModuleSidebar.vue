@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Sortable from 'sortablejs'
 import { Events } from '@wailsio/runtime'
 import { GetModuleOrder, SaveModuleOrder } from '../../bindings/changeme/modulemanager'
-import { Archive, RefreshCw, Settings } from 'lucide-vue-next'
+import { Archive, GripVertical, RefreshCw, Settings } from 'lucide-vue-next'
 import { moduleIcon } from '../modules/icons'
 import type { ModuleManifest, ModuleState } from '../modules/types'
 
@@ -55,7 +55,7 @@ onMounted(async () => {
   unsubscribeDrag = Events.On('module:file-drag', ({data}) => { nativeDragging.value = !!data; if (!data) clearDrag() })
   if (list.value) sortable = Sortable.create(list.value, {
     animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180,
-    draggable: '.module-item', forceFallback: true, fallbackTolerance: 6,
+    draggable: '.module-item', handle: '.module-drag-handle', forceFallback: true, fallbackTolerance: 6,
     ghostClass: 'module-sort-ghost', chosenClass: 'module-sort-chosen',
     onStart: () => { sorting.value = true; clearDrag() },
     onEnd: (event) => {
@@ -110,6 +110,7 @@ onUnmounted(() => {
         :title="!['service', 'hybrid'].includes(module.type) && !states[module.id].progress?.running ? module.name : states[module.id].status.text"
         @click="$emit('select', module.id)"
       >
+        <span class="module-drag-handle" title="Перетащить модуль" @click.stop><GripVertical :size="14" :stroke-width="1.75" aria-hidden="true" /></span>
         <component :is="moduleIcon(module.icon)" :size="16" :stroke-width="1.75" aria-hidden="true" />
         <span>{{ module.name }}</span>
         <span v-if="['service', 'hybrid'].includes(module.type) || states[module.id].progress?.running" class="status-dot" :data-state="module.type === 'utility' ? 'warn' : states[module.id].status.state" aria-hidden="true"></span>
@@ -135,7 +136,10 @@ onUnmounted(() => {
 <style scoped>
 .module-sort-list .module-sort-ghost { opacity: 0.25; }
 .module-sort-list .module-sort-chosen { background: var(--color-accent-subtle); cursor: grabbing; }
-.module-sort-list .module-item { touch-action: pan-y; }
+.module-sort-list .module-item { touch-action: pan-y; gap: 8px; }
+.module-drag-handle { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 18px; height: 24px; margin-inline-start: -4px; color: var(--color-text-muted); cursor: grab; touch-action: none; }
+.module-item:hover .module-drag-handle, .module-item:focus-visible .module-drag-handle { color: var(--color-text-secondary); }
+.module-drag-handle:active, .module-sort-chosen .module-drag-handle { cursor: grabbing; }
 .order-error { padding: 8px; color: var(--color-status-err); font-size: 12px; overflow-wrap: anywhere; }
 .sidebar { position: relative; }
 .sidebar-drop-hint { position: absolute; inset: 8px; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-inline-size: 0 !important; padding: 20px; text-align: center; background: var(--color-bg-sidebar); border: 1px dashed var(--color-accent); border-radius: 6px; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 150ms ease, visibility 150ms; }

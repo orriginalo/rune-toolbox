@@ -14,8 +14,8 @@ android {
         applicationId "com.wails.app"
         minSdk 21
         targetSdk 35
-        versionCode 45
-        versionName "0.15.0"
+        versionCode 46
+        versionName "0.15.1"
 
         // Configure supported ABIs
         ndk {

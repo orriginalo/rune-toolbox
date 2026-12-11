@@ -25,7 +25,6 @@ onUnmounted(()=>{alive=false;clearTimeout(timer)})
 <template>
  <section class="module-installer" aria-labelledby="module-install-title">
   <h2 id="module-install-title" class="section-label">Установка модулей</h2>
-  <p class="installer-hint">Ссылка на GitHub → проверка module.build.json → сборка. Go, uv и npm устанавливаются отдельно.</p>
   <div v-if="loading" class="installer-skeleton" aria-label="Загрузка установщика" aria-busy="true"></div>
   <form v-else class="installer-source" @submit.prevent="action(()=>PrepareModuleInstall(repository))">
    <label for="module-repository"><Github :size="16" aria-hidden="true" />Репозиторий GitHub</label>

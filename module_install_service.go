@@ -7,23 +7,94 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 )
 
 type InstallSnapshot struct {
-	Busy  bool            `json:"busy"`
-	Phase string          `json:"phase"`
-	Log   string          `json:"log"`
-	Error string          `json:"error"`
-	Plan  *installer.Plan `json:"plan"`
+	OperationID string          `json:"operation_id"`
+	Busy        bool            `json:"busy"`
+	Phase       string          `json:"phase"`
+	Log         string          `json:"log"`
+	Error       string          `json:"error"`
+	Plan        *installer.Plan `json:"plan"`
 }
+
+func (m *ModuleManager) ImportModuleArchive(filename string) error {
+	if !strings.EqualFold(filepath.Ext(filename), ".zip") {
+		return errors.New("выберите архив модуля в формате ZIP")
+	}
+	absolute, err := filepath.Abs(filename)
+	if err != nil {
+		return err
+	}
+	m.install.mu.Lock()
+	if m.install.closed || m.install.state.Busy {
+		m.install.mu.Unlock()
+		return errors.New("установка уже выполняется")
+	}
+	old := m.install.state.Plan
+	m.install.state = InstallSnapshot{OperationID: m.install.nextID(), Busy: true, Phase: "Импорт ZIP"}
+	ctx, cancel := context.WithCancel(context.Background())
+	m.install.cancel = cancel
+	m.install.work.Add(1)
+	m.install.mu.Unlock()
+	go func() {
+		defer m.install.work.Done()
+		defer cancel()
+		if old != nil {
+			os.RemoveAll(old.Directory)
+		}
+		stage, err := os.MkdirTemp(m.core.InstallationRoot(), ".import-*")
+		if err == nil {
+			defer os.RemoveAll(stage)
+			var imported installer.ArchiveModule
+			imported, err = installer.ExtractArchive(ctx, absolute, stage, m.installLog)
+			if err == nil {
+				if err = ctx.Err(); err == nil {
+					err = m.core.InstallDirectory(stage, imported.ID)
+				}
+			}
+		}
+		m.install.mu.Lock()
+		defer m.install.mu.Unlock()
+		m.install.state.Busy = false
+		if err != nil {
+			m.install.state.Error = err.Error()
+			m.install.state.Phase = "Импорт не завершён"
+		} else {
+			m.install.state.Error = ""
+			m.install.state.Phase = "Установлен"
+		}
+	}()
+	return nil
+}
+
+func (m *ModuleManager) acceptArchiveDrop(files []string) {
+	var err error
+	if len(files) != 1 {
+		err = errors.New("перетащите один ZIP-архив модуля")
+	} else {
+		err = m.ImportModuleArchive(files[0])
+	}
+	if err != nil {
+		m.install.mu.Lock()
+		defer m.install.mu.Unlock()
+		m.install.state.Error = err.Error()
+	}
+}
+
 type moduleInstall struct {
-	mu     sync.Mutex
-	work   sync.WaitGroup
-	closed bool
-	state  InstallSnapshot
-	cancel context.CancelFunc
+	sequence uint64
+	mu       sync.Mutex
+	work     sync.WaitGroup
+	closed   bool
+	state    InstallSnapshot
+	cancel   context.CancelFunc
 }
+
+func (i *moduleInstall) nextID() string { i.sequence++; return strconv.FormatUint(i.sequence, 10) }
 
 func (m *ModuleManager) GetModuleInstall() InstallSnapshot {
 	m.install.mu.Lock()
@@ -45,7 +116,7 @@ func (m *ModuleManager) PrepareModuleInstall(repository string) error {
 		return errors.New("установка уже выполняется")
 	}
 	old := m.install.state.Plan
-	m.install.state = InstallSnapshot{Busy: true, Phase: "Проверка репозитория"}
+	m.install.state = InstallSnapshot{OperationID: m.install.nextID(), Busy: true, Phase: "Проверка репозитория"}
 	ctx, cancel := context.WithCancel(context.Background())
 	m.install.cancel = cancel
 	m.install.work.Add(1)
@@ -69,6 +140,7 @@ func (m *ModuleManager) PrepareModuleInstall(repository string) error {
 			m.install.state.Error = err.Error()
 			m.install.state.Phase = "Проверка не завершена"
 		} else {
+			m.install.state.Error = ""
 			m.install.state.Phase = "Готов к установке"
 		}
 	}()
@@ -84,6 +156,7 @@ func (m *ModuleManager) InstallPreparedModule() error {
 	m.install.state.Busy = true
 	m.install.state.Error = ""
 	m.install.state.Phase = "Сборка и установка"
+	m.install.state.OperationID = m.install.nextID()
 	ctx, cancel := context.WithCancel(context.Background())
 	m.install.cancel = cancel
 	m.install.work.Add(1)
@@ -106,6 +179,7 @@ func (m *ModuleManager) InstallPreparedModule() error {
 			m.install.state.Error = err.Error()
 			m.install.state.Phase = "Установка не завершена"
 		} else {
+			m.install.state.Error = ""
 			m.install.state.Phase = "Установлен"
 			os.RemoveAll(plan.Directory)
 			m.install.state.Plan = nil

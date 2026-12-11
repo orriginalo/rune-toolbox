@@ -3,8 +3,10 @@ package modules
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 func (m *Manager) InstallationRoot() string { return m.root }
@@ -23,6 +25,22 @@ func (m *Manager) InstallDirectory(stage, id string) error {
 	if manifest.ID != id {
 		return errors.New("module id changed during build")
 	}
+	if strings.ContainsAny(manifest.Command, "/\\") {
+		if _, err = confinedPath(stage, manifest.Command); err != nil {
+			return fmt.Errorf("не найден исполняемый файл модуля %s; нужен собранный архив: %w", manifest.Command, err)
+		}
+	}
+	if manifest.UI != nil && manifest.UI.Type == "static" {
+		if _, err = confinedPath(stage, manifest.UI.Entry); err != nil {
+			return fmt.Errorf("не найден интерфейс модуля: %w", err)
+		}
+	}
+	if manifest.Overlay != nil && manifest.Overlay.Entry != "" {
+		if _, err = confinedPath(stage, manifest.Overlay.Entry); err != nil {
+			return fmt.Errorf("не найден виджет модуля: %w", err)
+		}
+	}
+
 	m.operations.Lock()
 	if m.closed {
 		m.operations.Unlock()

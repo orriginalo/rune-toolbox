@@ -16,8 +16,8 @@ func moduleRoot() (string, error) {
 	sharedModules := filepath.Join(workspace, "modules")
 	if spec, err := os.Stat(filepath.Join(workspace, "docs", "MODULE_SPEC.md")); err == nil && !spec.IsDir() {
 		if modules, err := os.Stat(sharedModules); err == nil && modules.IsDir() {
-			return sharedModules, nil
+			return installedModuleRoot(sharedModules)
 		}
 	}
-	return filepath.Join(root, "modules"), nil
+	return installedModuleRoot(filepath.Join(root, "modules"))
 }

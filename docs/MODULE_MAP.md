@@ -19,7 +19,7 @@
 | `rune-toolbox/modules/` | Резервный каталог модулей для dev, сейчас не основной |
 | `rune-toolbox.exe` | Отдельный исполняемый файл в корне экосистемы; изменения исходников сами его не обновляют |
 
-**Где хост ищет модули:** `module_root_dev.go` выбирает соседнюю `../modules`, когда найдены `../docs/MODULE_SPEC.md` и сам каталог модулей; иначе использует `<cwd>/modules`. С build-tag `production` файл `module_root_prod.go` выбирает `modules` рядом с exe. Dev-сборка запускается из `bin/dev` через `wails3 dev`.
+**Где хост ищет модули (0.14.0):** dev и production используют `%LOCALAPPDATA%/runedeluxe/programs/modules` (либо `RUNE_HOME/programs/modules`). `module_root_dev.go` и `module_root_prod.go` вызывают `installedModuleRoot`: соседние исходные `modules` используются только для первоначального переноса отсутствующих модулей. Обновления исходников нужно отдельно собирать и развёртывать; пользовательские модули вручную кладутся в установленный каталог. `data/<id>` — отдельное хранилище, которое создаётся автоматически. Dev-хост по-прежнему запускается из `bin/dev` через `wails3 dev`.
 
 **Граница ответственности:** Toolbox читает манифест, управляет процессами и показывает общие вкладки. Специфичная логика Telegram или телеметрии живёт в соответствующем модуле. Общая схема настроек и собственный веб-интерфейс — два доступных способа настройки модуля.
 
@@ -212,7 +212,7 @@ Rune Backup 0.3.0: `internal/backup/paths.go` нормализует личны�
 - `internal/storage/`: Layout (RUNE_HOME or LOCALAPPDATA/runedeluxe), no-overwrite migration, deployable program copy, host-data lease.
 - `internal/modules/manager.go`: NewWithData separates record.dir (code) and dataDirectory() (shared config/private data); legacy New is retained for isolated tests. Config/autostart/overlay persistence use dataDirectory. Notes migrates files to shared notes/; bridge expands %TOOLBOX_DATA_DIR%.
 - `internal/modules/recovery.go` + `recovery_snapshot.go`: authenticated ephemeral loopback data snapshot; managed service writers pause/resume, active actions refuse snapshot.
-- `module_root_prod.go`, `module_install_root.go`: production programs/modules, bootstrap from legacy sibling modules when present. Development keeps source roots.
+- `module_root_prod.go`, `module_install_root.go`: production programs/modules, bootstrap from legacy sibling modules when present. As of 0.14.0, development and production share the installed programs/modules root; source siblings only bootstrap missing modules.
 - `internal/installer/`, `module_install_service.go`, `internal/modules/install.go`: GitHub CLI clone → pinned commit/recipe preview → tool checks → isolated argv build → validated atomic runtime swap/rollback; cancel/log polling; existing Git source checkouts are protected.
 - `frontend/src/components/ModuleInstaller.vue`: installer in Hub Settings; generated ModuleManager bindings expose prepare/start/cancel/status.
 - Backup `internal/backup/recovery.go`, `programs*.go`, `recovery_lock.go`, root `recover*.go`: kit export/hash verification, Windows registry + WinGet inventory, standalone console recovery using existing archive/Ludusavi engine. `web/` adds Pереустановка tab. Private data at data/rune-backup/.data, config at data/rune-backup/config.json; binary remains programs/modules/rune-backup.
@@ -222,3 +222,15 @@ Rune Backup 0.3.0: `internal/backup/paths.go` нормализует личны�
 Developer deployment: `go run ./cmd/install -exe bin/release/rune-toolbox.exe -modules ../modules` stages runtime files, preserves previous code under cache/previous, verifies the host executable hash and refuses deployment while a host data lease is held. `scripts/install-start-menu.ps1 -Build` calls it. Development can resume previously running services through the session-only `RUNE_RESUME_MODULES` comma-separated IDs; no autostart preferences are changed.
 
 Wails SingleInstance is keyed by the shared data root: a repeated Start Menu launch raises the existing main window instead of starting another writer (dev and production share this identity). Separate RUNE_HOME roots remain independent.
+
+
+## Archive import and manual data creation (0.14.0)
+
+- `internal/installer/archive.go`: bounded ZIP reader, one nested Rune manifest, wrapper flattening, path/type/CRC/size checks, private distribution-file exclusion, cancellable streaming into staging.
+- `module_install_service.go`: ImportModuleArchive + existing cancel/status API; operation_id makes repeated fast completions observable. `main.go` enables native file drop for the single marked installer target in the main window.
+- `frontend/src/components/ModuleInstaller.vue`: native file picker and ZIP drop zone; successful import refreshes the catalog through the existing installed event. GitHub build preview remains available.
+- `internal/modules/install.go`: validates local executable/static UI/widget entries before touching the active runtime, then performs the existing swap/rollback.
+- `internal/modules/manager.go`: ScanModules creates shared data/<id> before migration; writeJSONFile recreates parents before atomic writes. This fixes config-*.tmp failures for manually added modules with no prior private files.
+- `module_root_dev.go`: now shares production's programs/modules catalog via installedModuleRoot; missing legacy/source siblings bootstrap once, existing installed code is not overwritten by source scans. Data/settings remain centralized.
+- Tests: archive traversal/collisions/symlinks/ambiguity/cancellation, nested import and replacement, existing settings preserved, broken ZIP leaves old code, first manual scan/save without a data directory.
+- Backup 0.4.1: recovery UI uses latest profile ZIP bytes from the profiles response and independent read-only GET /api/recovery-storage. The latter counts actual Ludusavi store files; large stores keep only that card loading. Creation/export engine is unchanged.

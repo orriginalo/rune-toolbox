@@ -7,6 +7,37 @@ import (
 	"testing"
 )
 
+func TestManualModuleWithoutConfigCreatesSharedDataDirectory(t *testing.T) {
+	root := t.TempDir()
+	data := filepath.Join(t.TempDir(), "not-created", "data")
+	writeStaticFixture(t, filepath.Join(root, "rune-weather"), "rune-weather", "1.0.0")
+	manager, err := NewWithData(root, data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Shutdown()
+	result, err := manager.ScanModules()
+	if err != nil || len(result.Issues) > 0 || len(result.Modules) != 1 {
+		t.Fatal("manual discovery failed", err, result)
+	}
+	directory := filepath.Join(data, "rune-weather")
+	info, err := os.Stat(directory)
+	if err != nil || !info.IsDir() {
+		t.Fatal("data directory not created", err)
+	}
+	// A directory removed between scanning and saving is recreated by the writer.
+	if err = os.RemoveAll(directory); err != nil {
+		t.Fatal(err)
+	}
+	if err = manager.SaveConfig("rune-weather", map[string]any{"value": "saved"}); err != nil {
+		t.Fatal("save failed without parent directory", err)
+	}
+	config, err := os.ReadFile(filepath.Join(directory, "config.json"))
+	if err != nil || len(config) == 0 {
+		t.Fatal("configuration not saved", err)
+	}
+}
+
 func writeStaticFixture(t *testing.T, dir, id, version string) {
 	t.Helper()
 	os.MkdirAll(filepath.Join(dir, "ui"), 0700)

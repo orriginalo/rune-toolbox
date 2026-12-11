@@ -34,6 +34,10 @@ export function GetModuleView(moduleID: string): $CancellablePromise<modules$0.V
     return $Call.ByID(2431779458, moduleID);
 }
 
+export function ImportModuleArchive(filename: string): $CancellablePromise<void> {
+    return $Call.ByID(1799477974, filename);
+}
+
 export function InstallPreparedModule(): $CancellablePromise<void> {
     return $Call.ByID(2361614337);
 }

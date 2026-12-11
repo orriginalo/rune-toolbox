@@ -116,3 +116,10 @@ Personal data lives in `%LOCALAPPDATA%/runedeluxe/data/<module-id>`, runtime pro
 In Rune Backup → **Переустановка**, choose a new directory on an external disk and create a recovery kit. On a fresh Windows installation run **Восстановление.cmd**: the same Go binary provides verification, installation and restore without WebView. Read the kit README before restoring; it contains private credentials and is not encrypted.
 
 In Toolbox → **Настройки → Установка модулей**, paste a GitHub repository URL, inspect the pinned commit and module.build.json, install missing tools yourself, then build/install. Requires GitHub CLI authentication for private repositories. Build recipes run trusted repository code under your account. No SDK manager or marketplace is implied.
+
+
+### ZIP import and manual modules (0.14.0)
+
+Open Settings → Установка модулей and select/drop one ZIP. Toolbox finds one Rune manifest at any wrapper depth and installs its containing directory under `%LOCALAPPDATA%/runedeluxe/programs/modules/<id>`. Packages must contain ready runtime files; static widgets need no build recipe. Private configs/data are excluded from distribution import, existing settings survive updates, and malformed archives leave the active module intact. For source builds, keep using GitHub + module.build.json.
+
+Manual installation: copy a module directory named exactly like manifest.id into the same programs/modules directory and refresh the module list. Its data/<id> folder is created automatically. Development uses this same installed catalog; source checkouts bootstrap missing modules, then require explicit deployment for updates. Full package rules and limits are in docs/MODULE_SPEC.md.

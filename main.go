@@ -80,13 +80,20 @@ func main() {
 		Name:  "main",
 		Width: 960, Height: 640,
 		MinWidth: 760, MinHeight: 520,
-		Frameless: true,
+		Frameless:      true,
+		EnableFileDrop: true,
 		// Let Windows hit-test the full resize border, including over embedded module UIs.
 		Windows:          application.WindowsWindow{WebView2CompositionHosting: true},
 		BackgroundColour: application.NewRGB(14, 14, 17),
 		URL:              "/",
 	})
 	manager.window = window
+	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
+		target := event.Context().DropTargetDetails()
+		if target != nil && target.ElementID == "module-archive-drop" {
+			manager.acceptArchiveDrop(event.Context().DroppedFiles())
+		}
+	})
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		event.Cancel()
 		window.Hide()

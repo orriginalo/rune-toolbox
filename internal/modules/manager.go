@@ -98,8 +98,9 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 		dataDir := dir
 		if err == nil && m.dataRoot != "" {
 			dataDir = filepath.Join(m.dataRoot, manifest.ID)
+			err = os.MkdirAll(dataDir, 0700)
 			marker := filepath.Join(dataDir, ".migration-v1.json")
-			if _, statErr := os.Stat(marker); os.IsNotExist(statErr) {
+			if _, statErr := os.Stat(marker); err == nil && os.IsNotExist(statErr) {
 				for _, name := range []string{"config.json", ".toolbox.json", ".data"} {
 					if err = storage.CopyMissing(filepath.Join(dir, name), filepath.Join(dataDir, name)); err != nil {
 						break
@@ -108,7 +109,7 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 				if err == nil {
 					err = writeJSONFile(dataDir, ".migration-v1.json", map[string]any{"source": dir, "version": 1})
 				}
-			} else if statErr != nil {
+			} else if err == nil && statErr != nil {
 				err = statErr
 			}
 
@@ -380,6 +381,9 @@ func writeConfig(dir string, config map[string]any) error {
 	return writeJSONFile(dir, "config.json", config)
 }
 func writeJSONFile(dir, target string, value any) error {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err

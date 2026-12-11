@@ -374,7 +374,7 @@ This section supersedes earlier references to persistent files beside a module's
   cache/builds/                # temporary source checkouts
 ```
 
-`RUNE_HOME` overrides the runedeluxe root for portable installations/tests. Backup archives stay in the configured backup_dir, outside these runtime/data directories. Development still reads module source directories; production reads programs/modules. No SDK is installed automatically.
+`RUNE_HOME` overrides the runedeluxe root for portable installations/tests. Backup archives stay in the configured backup_dir, outside these runtime/data directories. Both development and production read programs/modules as of Toolbox 0.14.0. On startup, a legacy sibling modules directory bootstraps modules that are not installed yet; later source changes are deployed explicitly, not overlaid on installed code. No SDK is installed automatically.
 
 Processes receive `TOOLBOX_MODULE_DIR` (code/cwd), `TOOLBOX_CONFIG` (absolute shared config.json), and `TOOLBOX_DATA_DIR` (absolute data/<id>). Persistent files must use TOOLBOX_DATA_DIR, never cwd. First-party Go/Python modules keep their private files under TOOLBOX_DATA_DIR/.data, separate from the Hub-owned config.json. The fallback without a host remains the legacy module directory. Do not copy tokens or snapshot authorization variables into subprocess build logs.
 
@@ -412,3 +412,55 @@ recovery.json version 1 lists every kit file with relative path, byte size and S
 `rune-backup.exe --recover <kit>` opens a console menu without HTTP, WebView or Toolbox. `--recover-command verify|install|profile|extract|games|program`, `--recover-id <id>` and `--recover-destination <path>` support explicit scripted recovery. The menu requires YES before modifications. Install restores programs/data/archives, offers an archive destination, saves an existing installation under recovery-safety, disables service autostart and automatic backups for review, and creates a Start Menu shortcut. Profile restore uses the same validated engine and current-user path mapping as the web UI; pre-restore safety files go outside the immutable kit. Extract writes to a separate destination. Games use existing Ludusavi restore redirects. In-place recovery refuses to run while an updated Toolbox holds its shared host-data lease.
 
 Program inventory includes visible Windows uninstall-registry entries and, where available, WinGet-exported package IDs. The console installs only an individually selected exported package via winget --id --exact. It does not claim that every installed app is matched, that installers are bundled, or that application licences and data are restored by reinstalling apps. Portable/unregistered programs may need manual addition. Files inside backups are not rewritten to replace usernames in their contents; only restore destinations are remapped.
+
+
+## 11. ZIP packages and manual installation (Toolbox 0.14.0)
+
+### One module per ZIP
+
+A ready-to-run ZIP contains exactly one valid Rune manifest.json. Any number of outer folders is allowed (up to 32 path components). Toolbox locates the manifest by its module id/name/type, selects its parent directory as the module root, and ignores files outside that directory. The archive filename and outer directory names do not determine the installation folder.
+
+Example package:
+
+```
+weather-release/download/rune-weather-main/
+  manifest.json                # id: rune-weather
+  overlay/index.html
+  overlay/style.css
+```
+
+Result:
+
+```
+%LOCALAPPDATA%/runedeluxe/programs/modules/rune-weather/
+  manifest.json
+  overlay/index.html
+  overlay/style.css
+%LOCALAPPDATA%/runedeluxe/data/rune-weather/
+  .migration-v1.json
+  config.json                  # created when settings are saved or a process starts
+```
+
+Use Settings → Установка модулей → Выбрать архив, or drop one ZIP on the archive area. Native file drops are enabled only for the main window's marked import target. Other locations and the HUD do not import files. ZIP is supported; RAR/7z/TAR are not handled by this importer. Multiple module manifests produce an explicit ambiguity error instead of guessing which module to install. Non-module web manifests are not candidates.
+
+A ZIP is a runtime package, not an instruction to run a build. Include any relative executable declared by command, built frontend assets, static ui entry and overlay entry. Static HTML/widget packages need no executable or module.build.json. Python modules may include their runtime source, lockfile and built frontend and use the uv command. For Go sources without an executable, use GitHub + module.build.json or build before packaging; ZIP import never executes build steps. Normal service/autostart behavior is then controlled by the manifest and existing user preference.
+
+Root config.json, .toolbox.json, .data and .git from the package are not imported. Settings defaults belong in settings_schema; private files are not distribution artifacts. Existing personal data remains in data/<id> when updating runtime code. Source repositories outside the installation directory remain untouched.
+
+### Validation and activation
+
+ZIP names may use forward or back slashes. Absolute paths, traversal, Windows device names/ADS, symlinks, special files and duplicate case-insensitive file paths are rejected. Limits: 50,000 ZIP entries, 2 GiB archive/file size, 4 GiB total uncompressed bytes. ZIP headers are checked before extraction; CRC, declared size and cancellation are checked while streaming files into an empty staging directory. A corrupt, ambiguous, cancelled or incomplete package does not replace the active module.
+
+The shared installer validates the manifest and declared local executable/ui/overlay entry before activation, then uses the same service stop, atomic directory swap, rescan, restart and runtime rollback behavior as GitHub installation. Previously installed runtime code is retained under .previous-*; module data is separate. Git checkouts inside the runtime directory are protected from replacement.
+
+ModuleManager.ImportModuleArchive(path) starts the asynchronous import; GetModuleInstall returns operation_id/busy/phase/log/error/plan, and CancelModuleInstall cancels extraction. operation_id distinguishes repeated fast installations, so frontend completion triggers a catalog reload even when successive phases are both Установлен. The original source-prepare/build API remains supported.
+
+### Manual folder installation
+
+Copy a ready module directory into programs/modules/<manifest.id>/ and use Обновить модули (or restart Toolbox). manifest.id must match the directory name. Do not copy code into data/<id>. The scanner creates data/<id> before migration/preferences/config work even if the package has no private files. Atomic JSON writers also create missing parent directories, including when a data directory disappears between discovery and saving. Missing config.json uses schema defaults; users do not need to create empty configs or data folders by hand.
+
+RUNE_HOME continues to override the complete runedeluxe root. Both dev and production use the same installed catalog; sibling source repositories are only the initial bootstrap source for missing modules. Rebuilding source code alone does not update an already installed runtime module.
+
+### Recent recovery UI (Rune Backup 0.4.1)
+
+The recovery tab now presents four compact contents rows, an accessible export toggle and full-width action. Profile bytes represent latest valid non-safety ZIPs, not the whole archive history. Game-store size loads independently through GET /api/recovery-storage with a bounded background request when the tab opens, so a large store does not block status polling or profile loading. Recovery instructions are collapsed by default and expand once after each successful export; manual collapse is preserved on subsequent polls. Export requests, validation and console recovery behavior remain unchanged.

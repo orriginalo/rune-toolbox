@@ -82,7 +82,7 @@ func (m *Manager) textRoot(id, dir string, create bool) (*os.Root, string, error
 		if !ok {
 			continue
 		}
-		path, e := expandOverlayDir(configured)
+		path, e := expandOverlayDir(configured, r.dataDirectory())
 		if e != nil {
 			continue
 		}
@@ -91,7 +91,7 @@ func (m *Manager) textRoot(id, dir string, create bool) (*os.Root, string, error
 			approved = true
 			break
 		}
-		requested, e := expandOverlayDir(dir)
+		requested, e := expandOverlayDir(dir, r.dataDirectory())
 		if e == nil && sameTextPath(path, requested) {
 			target = requested
 			approved = true

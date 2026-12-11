@@ -3,7 +3,18 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as installer$0 from "./internal/installer/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as overlay$0 from "./internal/overlay/models.js";
+
+export interface InstallSnapshot {
+    "busy": boolean;
+    "phase": string;
+    "log": string;
+    "error": string;
+    "plan": installer$0.Plan | null;
+}
 
 export interface OverlaySnapshot {
     "hotkey": string;

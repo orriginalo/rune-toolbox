@@ -1,6 +1,6 @@
 param(
     [switch]$Build,
-    [string]$ExecutablePath = (Join-Path $PSScriptRoot '../../rune-toolbox.exe')
+    [string]$ExecutablePath = (Join-Path $env:LOCALAPPDATA 'runedeluxe/programs/rune-toolbox/rune-toolbox.exe')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,8 +13,10 @@ if ($Build) {
         & wails3 build BIN_DIR=bin/release
         if ($LASTEXITCODE -ne 0) { throw 'Rune Toolbox production build failed.' }
         $built = Join-Path $repoRoot 'bin/release/rune-toolbox.exe'
-        if ($built -ne $executable) {
-            Copy-Item -LiteralPath $built -Destination $executable -Force
+        & go run ./cmd/install -exe $built -modules ../modules
+        if ($LASTEXITCODE -ne 0) { throw 'Rune deployment failed.' }
+        if ($built -ne $executable -and -not (Test-Path -LiteralPath $executable)) {
+            throw 'Deployment target does not match ExecutablePath.'
         }
     } finally {
         Pop-Location

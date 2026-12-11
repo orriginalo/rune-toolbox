@@ -2,7 +2,7 @@
   "id": "rune-timer",
   "name": "Таймер",
   "description": "Быстрый таймер и рабочие сессии",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "icon": "timer",
   "type": "widget",
   "autostart": false,

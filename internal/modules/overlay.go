@@ -179,7 +179,7 @@ func (m *Manager) GetOverlaySetting(id, key string) (any, error) {
 	if ok {
 		return clone(v), nil
 	}
-	values, err := readWidgetData(r.dir)
+	values, err := readWidgetData(r.dataDirectory())
 	return values[key], err
 }
 func (m *Manager) SetOverlaySetting(id, key string, value any) error {
@@ -215,12 +215,12 @@ func (m *Manager) SetOverlaySetting(id, key string, value any) error {
 		}
 	}
 	defer m.operations.Unlock()
-	values, err := readWidgetData(r.dir)
+	values, err := readWidgetData(r.dataDirectory())
 	if err != nil {
 		return err
 	}
 	values[key] = value
-	directory := filepath.Join(r.dir, ".data")
+	directory := filepath.Join(r.dataDirectory(), ".data")
 	if err = os.MkdirAll(directory, 0700); err != nil {
 		return err
 	}
@@ -235,7 +235,10 @@ func (m *Manager) SetOverlaySetting(id, key string, value any) error {
 	}
 	return nil
 }
-func expandOverlayDir(value string) (string, error) {
+func expandOverlayDir(value string, dataRoot ...string) (string, error) {
+	if len(dataRoot) > 0 {
+		value = strings.ReplaceAll(value, "%TOOLBOX_DATA_DIR%", dataRoot[0])
+	}
 	home, _ := os.UserHomeDir()
 	value = strings.ReplaceAll(value, "%USERPROFILE%", home)
 	value = os.ExpandEnv(value)

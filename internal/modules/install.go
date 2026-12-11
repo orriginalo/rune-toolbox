@@ -1,0 +1,113 @@
+package modules
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+)
+
+func (m *Manager) InstallationRoot() string { return m.root }
+func (m *Manager) InstallDirectory(stage, id string) error {
+	data, err := os.ReadFile(filepath.Join(stage, "manifest.json"))
+	if err != nil {
+		return err
+	}
+	var manifest Manifest
+	if err = json.Unmarshal(data, &manifest); err != nil {
+		return err
+	}
+	if err = validateManifest(&manifest); err != nil {
+		return err
+	}
+	if manifest.ID != id {
+		return errors.New("module id changed during build")
+	}
+	m.operations.Lock()
+	if m.closed {
+		m.operations.Unlock()
+		return errors.New("module manager is shutting down")
+	}
+	target := filepath.Join(m.root, id)
+	if _, err = os.Stat(filepath.Join(target, ".git")); err == nil {
+		m.operations.Unlock()
+		return errors.New("исходный Git-репозиторий не заменяется установщиком; используйте production Toolbox")
+	}
+	m.mu.Lock()
+	r := m.records[id]
+	running := r != nil && r.service != nil
+	busy := r != nil && r.action != nil
+	m.mu.Unlock()
+	if busy {
+		m.operations.Unlock()
+		return errors.New("модуль занят действием")
+	}
+	if running {
+		if err = m.stop(r, true); err != nil {
+			m.operations.Unlock()
+			return err
+		}
+	}
+	m.closeStaticView(id)
+	m.closeStaticView("overlay:" + id)
+	old, err := os.MkdirTemp(m.root, ".previous-*")
+	if err != nil {
+		m.operations.Unlock()
+		return err
+	}
+	os.Remove(old)
+	hadOld := false
+	if _, err = os.Stat(target); err == nil {
+		if err = os.Rename(target, old); err != nil {
+			m.operations.Unlock()
+			if running {
+				_ = m.StartService(id)
+			}
+			return err
+		}
+		hadOld = true
+	}
+	if err = os.Rename(stage, target); err != nil {
+		if hadOld {
+			_ = os.Rename(old, target)
+		}
+		m.operations.Unlock()
+		if running {
+			_ = m.StartService(id)
+		}
+		return err
+	}
+	m.operations.Unlock()
+	result, err := m.ScanModules()
+	if err == nil {
+		for _, issue := range result.Issues {
+			if len(issue) > len(id) && issue[:len(id)+1] == id+":" {
+				err = errors.New(issue)
+				break
+			}
+		}
+	}
+	if err != nil {
+		m.operations.Lock()
+		_ = os.Rename(target, stage)
+		if hadOld {
+			_ = os.Rename(old, target)
+		}
+		m.operations.Unlock()
+		_, _ = m.ScanModules()
+	}
+	if running {
+		startErr := m.StartService(id)
+		if err == nil && startErr != nil && hadOld {
+			m.operations.Lock()
+			_ = os.Rename(target, stage)
+			_ = os.Rename(old, target)
+			m.operations.Unlock()
+			_, _ = m.ScanModules()
+			_ = m.StartService(id)
+		}
+		err = errors.Join(err, startErr)
+	}
+	// Old code is retained in .previous-* for manual rollback; data stays separate.
+	return err
+}

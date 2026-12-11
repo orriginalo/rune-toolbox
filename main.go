@@ -1,8 +1,12 @@
 package main
 
 import (
+	"changeme/internal/storage"
+	"crypto/sha256"
 	"embed"
+	"fmt"
 	"log"
+	"os"
 
 	"changeme/internal/modules"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -18,6 +22,15 @@ func init() {
 }
 
 func main() {
+	layout, err := storage.Open()
+	if err != nil {
+		log.Fatal(err)
+	}
+	lease, err := layout.Lease()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer lease.Close()
 	root, err := moduleRoot()
 	if err != nil {
 		log.Fatal(err)
@@ -25,20 +38,34 @@ func main() {
 	if err = installBundledModules(root); err != nil {
 		log.Fatal(err)
 	}
+
+	exe, _ := recoveryExecutable()
+	os.Setenv("TOOLBOX_EXECUTABLE", exe)
 	manager := &ModuleManager{}
-	manager.core, err = modules.New(root, func(event modules.Event) {
+	manager.core, err = modules.NewWithData(root, layout.Data(), func(event modules.Event) {
 		manager.app.Event.Emit("module:event", event)
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
 
+	if err = manager.startSnapshotServer(); err != nil {
+		log.Fatal(err)
+	}
 	overlay, err := newOverlayService(manager.core)
 	if err != nil {
 		log.Fatal(err)
 	}
 	notifier := notifications.New()
+	instanceKey := sha256.Sum256([]byte(layout.Root))
 	app := application.New(application.Options{
+		SingleInstance: &application.SingleInstanceOptions{UniqueID: fmt.Sprintf("io.runedeluxe.toolbox.h%x", instanceKey[:12]), OnSecondInstanceLaunch: func(application.SecondInstanceData) {
+			if manager.window != nil {
+				manager.window.Show()
+				manager.window.Restore()
+				manager.window.Focus()
+			}
+		}},
 		Name:        "Rune Toolbox",
 		Description: "Personal module toolbox",
 		Services:    []application.Service{application.NewService(manager), application.NewService(notifier), application.NewService(overlay)},

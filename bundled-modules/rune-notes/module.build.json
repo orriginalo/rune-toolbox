@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "requires": [],
+  "steps": [],
+  "artifacts": [
+    {
+      "to": "overlay",
+      "from": "overlay"
+    }
+  ]
+}

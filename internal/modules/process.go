@@ -47,11 +47,11 @@ func (m *Manager) start(record *record, action *Action, payload ...string) error
 	}
 	cmd := exec.Command(command, args...)
 	cmd.Dir = record.dir
-	configPath := filepath.Join(record.dir, "config.json")
-	if err := writeConfig(record.dir, settings); err != nil {
+	configPath := filepath.Join(record.dataDirectory(), "config.json")
+	if err := writeConfig(record.dataDirectory(), settings); err != nil {
 		return err
 	}
-	cmd.Env = moduleEnvironment(os.Environ(), record.dir, configPath)
+	cmd.Env = append(moduleEnvironment(os.Environ(), record.dir, configPath), "TOOLBOX_DATA_DIR="+record.dataDirectory())
 	if len(payload) > 0 {
 		cmd.Env = append(cmd.Env, "TOOLBOX_PAYLOAD="+payload[0])
 	}
@@ -240,7 +240,7 @@ func moduleEnvironment(base []string, dir, config string) []string {
 	result := make([]string, 0, len(base)+2)
 	for _, item := range base {
 		key, _, _ := strings.Cut(item, "=")
-		if !strings.EqualFold(key, "TOOLBOX_CONFIG") && !strings.EqualFold(key, "TOOLBOX_MODULE_DIR") && !strings.EqualFold(key, "TOOLBOX_PAYLOAD") {
+		if !strings.EqualFold(key, "TOOLBOX_CONFIG") && !strings.EqualFold(key, "TOOLBOX_MODULE_DIR") && !strings.EqualFold(key, "TOOLBOX_DATA_DIR") && !strings.EqualFold(key, "TOOLBOX_PAYLOAD") {
 			result = append(result, item)
 		}
 	}

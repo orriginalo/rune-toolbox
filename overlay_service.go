@@ -3,6 +3,7 @@ package main
 import (
 	"changeme/internal/modules"
 	state "changeme/internal/overlay"
+	"changeme/internal/storage"
 	"context"
 	"errors"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -47,7 +48,15 @@ func newOverlayService(core *modules.Manager) (*OverlayService, error) {
 	if err != nil {
 		return nil, err
 	}
-	store, err := state.Open(filepath.Join(dir, "RuneToolbox", "overlay_state.json"))
+	layout, err := storage.Open()
+	if err != nil {
+		return nil, err
+	}
+	target := filepath.Join(layout.Module("rune-toolbox"), "overlay_state.json")
+	if err = storage.CopyMissing(filepath.Join(dir, "RuneToolbox", "overlay_state.json"), target); err != nil {
+		return nil, err
+	}
+	store, err := state.Open(target)
 	if err != nil {
 		return nil, err
 	}

@@ -107,3 +107,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/install-start-menu
 Контракт модулей: [docs/MODULE_SPEC.md](docs/MODULE_SPEC.md). Дизайн: [docs/DESIGN.md](docs/DESIGN.md). Эти файлы включены в репозиторий; в локальной RuneEcosystem рабочие оригиналы также хранятся в ../docs.
 
 Rune Notes 0.2.0 использует один HTML в трёх режимах: hub — список файлов, полный поиск и редактор; overlay — селектор и компактный редактор; hud — заголовок и текст. Автосохранение через 400 мс, Ctrl+Enter сохраняет сразу. Перезапись атомарная, изменения другого редактора защищены проверкой updatedAt; при конфликте доступно «Сохранить копию». Удаление файла требует подтверждения. Старый scratchpad импортируется в .md один раз, исходный draft сохраняется.
+
+
+## Shared data and recovery (0.13.0)
+
+Personal data lives in `%LOCALAPPDATA%/runedeluxe/data/<module-id>`, runtime programs in `programs/`, temporary source builds in `cache/builds/`. Set `RUNE_HOME` to override the root. Legacy files are copied once and retained. Backup archives keep their configured external location.
+
+In Rune Backup → **Переустановка**, choose a new directory on an external disk and create a recovery kit. On a fresh Windows installation run **Восстановление.cmd**: the same Go binary provides verification, installation and restore without WebView. Read the kit README before restoring; it contains private credentials and is not encrypted.
+
+In Toolbox → **Настройки → Установка модулей**, paste a GitHub repository URL, inspect the pinned commit and module.build.json, install missing tools yourself, then build/install. Requires GitHub CLI authentication for private repositories. Build recipes run trusted repository code under your account. No SDK manager or marketplace is implied.

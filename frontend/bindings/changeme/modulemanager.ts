@@ -14,16 +14,36 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as modules$0 from "./internal/modules/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
+export function CancelModuleInstall(): $CancellablePromise<void> {
+    return $Call.ByID(1993977746);
+}
+
 export function ClearLogs(moduleID: string): $CancellablePromise<void> {
     return $Call.ByID(1992334277, moduleID);
+}
+
+export function GetModuleInstall(): $CancellablePromise<$models.InstallSnapshot> {
+    return $Call.ByID(3363604062);
 }
 
 export function GetModuleView(moduleID: string): $CancellablePromise<modules$0.ViewInfo> {
     return $Call.ByID(2431779458, moduleID);
 }
 
+export function InstallPreparedModule(): $CancellablePromise<void> {
+    return $Call.ByID(2361614337);
+}
+
 export function PickPath(mode: string): $CancellablePromise<string> {
     return $Call.ByID(3788603179, mode);
+}
+
+export function PrepareModuleInstall(repository: string): $CancellablePromise<void> {
+    return $Call.ByID(3855840099, repository);
 }
 
 export function RunAction(moduleID: string, actionID: string): $CancellablePromise<void> {

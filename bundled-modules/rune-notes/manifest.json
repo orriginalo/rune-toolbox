@@ -2,7 +2,7 @@
   "id": "rune-notes",
   "name": "Заметки",
   "description": "Файловый блокнот: записи, поиск и редактирование Markdown",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "icon": "notebook-pen",
   "type": "widget",
   "autostart": false,
@@ -21,7 +21,7 @@
       "label": "Папка заметок",
       "type": "path",
       "mode": "dir",
-      "default": "%USERPROFILE%/Documents/RuneNotes",
+      "default": "%TOOLBOX_DATA_DIR%/notes",
       "description": "Сюда сохраняются файлы .md и .txt"
     }
   ]

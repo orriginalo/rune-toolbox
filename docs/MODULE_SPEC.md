@@ -359,3 +359,56 @@ One overlay/index.html is used in the existing Widget tab, interactive overlay a
 The directory is the source of truth; .md and .txt are editable, new notes use .md. Save after 400 ms inactivity, on blur, Ctrl+Enter and when leaving interactive mode. Serial writes keep subsequent typing dirty until persisted. Selection changes flush the old note first. A failed save keeps the editor and recovery text, and a timestamp conflict offers Save copy. Delete is permanent and requires inline confirmation.
 
 notes_selected stores the shared selected filename. notes_recovery_hub and notes_recovery_overlay retain unsaved text per editor surface in module .data/overlay.json. The legacy draft is imported once into a real Markdown file and preserved; notes_file_migration records the import. Search reads full contents on demand with up to four concurrent reads and caches by filename/updatedAt. Changing modes does not remount the iframe or clear text.
+
+
+## 10. Shared storage and source installation (Toolbox 0.13.0)
+
+This section supersedes earlier references to persistent files beside a module's manifest.
+
+```
+%LOCALAPPDATA%/runedeluxe/
+  data/rune-toolbox/           # overlay_state.json
+  data/<manifest.id>/          # config.json, .toolbox.json, module-owned files
+  programs/rune-toolbox/       # production host
+  programs/modules/<id>/       # manifest, runtime assets, executable
+  cache/builds/                # temporary source checkouts
+```
+
+`RUNE_HOME` overrides the runedeluxe root for portable installations/tests. Backup archives stay in the configured backup_dir, outside these runtime/data directories. Development still reads module source directories; production reads programs/modules. No SDK is installed automatically.
+
+Processes receive `TOOLBOX_MODULE_DIR` (code/cwd), `TOOLBOX_CONFIG` (absolute shared config.json), and `TOOLBOX_DATA_DIR` (absolute data/<id>). Persistent files must use TOOLBOX_DATA_DIR, never cwd. First-party Go/Python modules keep their private files under TOOLBOX_DATA_DIR/.data, separate from the Hub-owned config.json. The fallback without a host remains the legacy module directory. Do not copy tokens or snapshot authorization variables into subprocess build logs.
+
+Toolbox migrates config.json, .toolbox.json and .data once, preserving existing central files and all legacy originals. A .migration-v1.json marker prevents deleted files from being imported again. Rune Notes also copies the configured notes directory into its shared notes/ directory and updates notes_dir to `%TOOLBOX_DATA_DIR%/notes`. This placeholder is expanded per module by the file bridge; it remains portable across users.
+
+### module.build.json, schema version 1
+
+Every source-installable repository contains manifest.json and module.build.json at its root. Example:
+
+```json
+{
+  "schema_version": 1,
+  "requires": [{"command": "go", "args": ["version"]}],
+  "steps": [{"command": "go", "args": ["build", "-trimpath", "-o", "module.exe", "."]}],
+  "artifacts": [{"from": "module.exe", "to": "module.exe"}]
+}
+```
+
+Command fields: command is an installed tool name, args is an argv array, cwd is an optional repository-relative directory. No implicit shell interpolation. On Windows npm is run through Node's npm-cli.js, avoiding cmd quoting. Requires are checked before installation; missing tools are shown to the user. Empty requires/steps are valid for static HTML widgets. Artifacts copy only declared runtime files/directories; paths must stay relative, and symlinks are refused. manifest.json and module.build.json are always included. Private config and .data must not be artifacts. Python modules include source, pyproject.toml and lockfile, plus built UI assets; uv recreates their environment on launch.
+
+The Settings installer accepts an HTTPS github.com/owner/repo URL. GitHub CLI handles authentication, including private repositories. Preparation clones the current default branch into cache, records the commit, reads the recipe and shows build steps. It does not execute build steps until the user chooses Install. Builds execute repository code with the current user's rights: this is a trusted-source installer, not a sandbox.
+
+Builds run away from the active installation. Failed builds leave the installed module intact. After successful build and manifest validation, Toolbox stops the affected service, atomically swaps the runtime directory, rescans and restarts it if previously running. Older runtime code remains in a hidden .previous-* directory for rollback; personal data remains separate. Git source checkouts are never overwritten by the installer. Cancellation terminates the build process tree on Windows. SDK installation, GitHub releases/binary downloads and a module marketplace are not part of schema v1.
+
+### Recovery snapshot integration
+
+The host supplies an ephemeral authenticated loopback snapshot endpoint to Rune Backup. The module must not persist its authorization token. The host serializes module operations, refuses a snapshot during active module actions, stops other managed services, copies shared data, then restarts exactly those services. This provides a consistent SQLite snapshot for managed Telegram Relay. Independently launched external module processes must be stopped before export; the host cannot pause processes it does not own. Do not run two independent hosts writing the same module data during export.
+
+### Rune Backup recovery kits (0.4.0)
+
+The Pереустановка tab exports into a **new** chosen directory, outside the data/program/backup trees. Optional fresh backup runs all profiles and installed Ludusavi first. The kit includes one latest non-safety ZIP per available profile, the full Ludusavi store, shared data, runtime programs, module inventory, programs.json/programs.html and available winget export, rune-backup.exe, Восстановление.cmd and README.txt. Missing profile backups and unavailable WinGet are reported as kit warnings, not silently fabricated. Profile ZIPs are validated before publication.
+
+recovery.json version 1 lists every kit file with relative path, byte size and SHA-256; it excludes itself. Verification rejects missing, changed, extra, linked or traversing files. These checks detect damage; they do not authenticate an untrusted kit. Export uses a sibling temporary directory and publishes only after full verification. Kits contain credentials and are not encrypted; store privately.
+
+`rune-backup.exe --recover <kit>` opens a console menu without HTTP, WebView or Toolbox. `--recover-command verify|install|profile|extract|games|program`, `--recover-id <id>` and `--recover-destination <path>` support explicit scripted recovery. The menu requires YES before modifications. Install restores programs/data/archives, offers an archive destination, saves an existing installation under recovery-safety, disables service autostart and automatic backups for review, and creates a Start Menu shortcut. Profile restore uses the same validated engine and current-user path mapping as the web UI; pre-restore safety files go outside the immutable kit. Extract writes to a separate destination. Games use existing Ludusavi restore redirects. In-place recovery refuses to run while an updated Toolbox holds its shared host-data lease.
+
+Program inventory includes visible Windows uninstall-registry entries and, where available, WinGet-exported package IDs. The console installs only an individually selected exported package via winget --id --exact. It does not claim that every installed app is matched, that installers are bundled, or that application licences and data are restored by reinstalling apps. Portable/unregistered programs may need manual addition. Files inside backups are not rewritten to replace usernames in their contents; only restore destinations are remapped.

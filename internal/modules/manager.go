@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"changeme/internal/storage"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 type record struct {
 	manifest Manifest
 	dir      string
+	dataDir  string
 	state    State
 	revision uint64
 	service  *process
@@ -24,6 +26,7 @@ type Manager struct {
 	operations sync.Mutex
 	mu         sync.Mutex
 	root       string
+	dataRoot   string
 	records    map[string]*record
 	views      map[string]*staticView
 	sequence   uint64
@@ -40,6 +43,21 @@ func New(root string, emit func(Event)) (*Manager, error) {
 		return nil, err
 	}
 	return &Manager{root: absolute, records: map[string]*record{}, views: map[string]*staticView{}, emit: emit}, nil
+}
+
+func NewWithData(root, dataRoot string, emit func(Event)) (*Manager, error) {
+	m, err := New(root, emit)
+	if err != nil {
+		return nil, err
+	}
+	m.dataRoot = dataRoot
+	return m, nil
+}
+func (r *record) dataDirectory() string {
+	if r.dataDir != "" {
+		return r.dataDir
+	}
+	return r.dir
 }
 
 // Mutations are serialized, while output readers use only mu.
@@ -59,7 +77,7 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 	result := ScanResult{Directory: m.root, Issues: []string{}, Modules: []Snapshot{}}
 	discovered := map[string]bool{}
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
 		dir := filepath.Join(m.root, entry.Name())
@@ -77,12 +95,43 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 		if err == nil && manifest.ID != entry.Name() {
 			err = errors.New("manifest id must match its module directory")
 		}
+		dataDir := dir
+		if err == nil && m.dataRoot != "" {
+			dataDir = filepath.Join(m.dataRoot, manifest.ID)
+			marker := filepath.Join(dataDir, ".migration-v1.json")
+			if _, statErr := os.Stat(marker); os.IsNotExist(statErr) {
+				for _, name := range []string{"config.json", ".toolbox.json", ".data"} {
+					if err = storage.CopyMissing(filepath.Join(dir, name), filepath.Join(dataDir, name)); err != nil {
+						break
+					}
+				}
+				if err == nil {
+					err = writeJSONFile(dataDir, ".migration-v1.json", map[string]any{"source": dir, "version": 1})
+				}
+			} else if statErr != nil {
+				err = statErr
+			}
+
+		}
 		if err == nil && (manifest.Type == "service" || manifest.Type == "hybrid") {
-			manifest.Autostart, err = readAutostart(dir, manifest.Autostart)
+			manifest.Autostart, err = readAutostart(dataDir, manifest.Autostart)
 		}
 		var config map[string]any
 		if err == nil {
-			config, err = readConfig(dir, manifest)
+			config, err = readConfig(dataDir, manifest)
+			if err == nil && m.dataRoot != "" && manifest.ID == "rune-notes" {
+				if old, ok := config["notes_dir"].(string); ok && !strings.Contains(old, "%TOOLBOX_DATA_DIR%") {
+					var source string
+					source, err = expandOverlayDir(old)
+					if err == nil {
+						err = storage.CopyMissing(source, filepath.Join(dataDir, "notes"))
+					}
+					if err == nil {
+						config["notes_dir"] = "%TOOLBOX_DATA_DIR%/notes"
+						err = writeConfig(dataDir, config)
+					}
+				}
+			}
 		}
 		if err != nil {
 			result.Issues = append(result.Issues, entry.Name()+": "+err.Error())
@@ -124,7 +173,7 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 		}
 		m.mu.Lock()
 		if current == nil {
-			current = &record{dir: dir, state: State{Status: Status{"idle", "Остановлен"}, Logs: []Log{}}}
+			current = &record{dir: dir, dataDir: dataDir, state: State{Status: Status{"idle", "Остановлен"}, Logs: []Log{}}}
 			m.records[manifest.ID] = current
 		}
 		current.manifest = manifest
@@ -227,7 +276,7 @@ func (m *Manager) SaveConfig(id string, config map[string]any) error {
 			return err
 		}
 	}
-	if err := writeConfig(record.dir, normalized); err != nil {
+	if err := writeConfig(record.dataDirectory(), normalized); err != nil {
 		if restart {
 			_ = m.start(record, nil)
 		}

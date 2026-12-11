@@ -205,3 +205,20 @@ Actions `backup_auto`, `backup_saves`, `backup_all` запускаются с `-
 Rune Backup 0.2.2: `web/loading.js` разделяет pending/ready/error, рисует статические скелетоны и отсекает устаревшие ответы. `app.js` запускает независимые загрузки сводки/профилей, игр, Ludusavi и начального статуса; снимки зависят от загрузки профилей. Фоновое обновление сохраняет данные; смена контекста показывает скелетон. Ошибка первичной загрузки даёт Retry, связанные действия заблокированы до готовности данных.
 
 Rune Backup 0.3.0: `internal/backup/paths.go` нормализует личные пути профилей в USERPROFILE/APPDATA/LOCALAPPDATA, переносит старые Windows Users-пути, хранит исходные known folders в необязательном metadata.path_roots. `GET /api/restore-plan/{id}?filename=...` отдаёт исходные/итоговые пути и token; HTTP restore_profile на место требует plan_token и проверяет его до изменений. `archive.go` пишет в сопоставленные папки текущего пользователя и оттуда делает pre-restore; защита профиля/ZIP-путей/коллизий сохраняется. `ludusavi_paths.go` добавляет restore redirects во временную копию YAML-конфига для игровых путей Windows Users, сохраняет порядок ручных правил и удаляет временный каталог. `web/app.js` показывает план со скелетоном, блокирует действия до готовности и включает конечные пути в существующее подтверждение. Содержимое восстанавливаемых файлов не переписывается.
+
+
+## Shared data, recovery and module installation (0.13.0)
+
+- `internal/storage/`: Layout (RUNE_HOME or LOCALAPPDATA/runedeluxe), no-overwrite migration, deployable program copy, host-data lease.
+- `internal/modules/manager.go`: NewWithData separates record.dir (code) and dataDirectory() (shared config/private data); legacy New is retained for isolated tests. Config/autostart/overlay persistence use dataDirectory. Notes migrates files to shared notes/; bridge expands %TOOLBOX_DATA_DIR%.
+- `internal/modules/recovery.go` + `recovery_snapshot.go`: authenticated ephemeral loopback data snapshot; managed service writers pause/resume, active actions refuse snapshot.
+- `module_root_prod.go`, `module_install_root.go`: production programs/modules, bootstrap from legacy sibling modules when present. Development keeps source roots.
+- `internal/installer/`, `module_install_service.go`, `internal/modules/install.go`: GitHub CLI clone → pinned commit/recipe preview → tool checks → isolated argv build → validated atomic runtime swap/rollback; cancel/log polling; existing Git source checkouts are protected.
+- `frontend/src/components/ModuleInstaller.vue`: installer in Hub Settings; generated ModuleManager bindings expose prepare/start/cancel/status.
+- Backup `internal/backup/recovery.go`, `programs*.go`, `recovery_lock.go`, root `recover*.go`: kit export/hash verification, Windows registry + WinGet inventory, standalone console recovery using existing archive/Ludusavi engine. `web/` adds Pереустановка tab. Private data at data/rune-backup/.data, config at data/rune-backup/config.json; binary remains programs/modules/rune-backup.
+- Every maintained module now has module.build.json; no automatic SDK provisioning. Relay source/runtime needs uv; Go exes are usable without Go after kit installation.
+- Migration retains old source data intentionally. Archives remain in backup_dir (currently on a separate disk), not in module code or cache. No tokens/session contents belong in this map.
+
+Developer deployment: `go run ./cmd/install -exe bin/release/rune-toolbox.exe -modules ../modules` stages runtime files, preserves previous code under cache/previous, verifies the host executable hash and refuses deployment while a host data lease is held. `scripts/install-start-menu.ps1 -Build` calls it. Development can resume previously running services through the session-only `RUNE_RESUME_MODULES` comma-separated IDs; no autostart preferences are changed.
+
+Wails SingleInstance is keyed by the shared data root: a repeated Start Menu launch raises the existing main window instead of starting another writer (dev and production share this identity). Separate RUNE_HOME roots remain independent.

@@ -41,7 +41,7 @@ func (m *Manager) SetAutostart(id string, enabled bool) error {
 	if record.manifest.Type != "service" && record.manifest.Type != "hybrid" {
 		return errors.New("autostart is only available for service and hybrid modules")
 	}
-	if err = writeJSONFile(record.dir, ".toolbox.json", modulePreferences{Autostart: &enabled}); err != nil {
+	if err = writeJSONFile(record.dataDirectory(), ".toolbox.json", modulePreferences{Autostart: &enabled}); err != nil {
 		return err
 	}
 	m.mu.Lock()

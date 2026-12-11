@@ -5,6 +5,7 @@ import { hideWindow, minimizeWindow, toggleMaximizeWindow } from './desktop'
 import { useModuleHub } from './modules/useModuleHub'
 import { moduleTabs, type ModuleTab } from './modules/navigation'
 import ModuleView from './components/ModuleView.vue'
+import ModuleInstaller from './components/ModuleInstaller.vue'
 import OverlaySettings from './overlay/OverlaySettings.vue'
 import ModuleOverlay from './overlay/ModuleOverlay.vue'
 import ConsolePanel from './components/ConsolePanel.vue'
@@ -86,6 +87,7 @@ async function windowAction(action: () => Promise<void>) {
           </header>
           <div class="workspace-scroll">
             <section class="workspace-content content-width" aria-labelledby="hub-console">
+              <ModuleInstaller @installed="reloadModules" />
               <OverlaySettings />
               <h2 id="hub-console" class="section-label">Консоль</h2>
               <div class="settings-list">

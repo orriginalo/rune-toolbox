@@ -12,5 +12,5 @@ func moduleRoot() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(filepath.Dir(exe), "modules"), nil
+	return installedModuleRoot(filepath.Join(filepath.Dir(exe), "modules"))
 }

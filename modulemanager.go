@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
+	"strings"
 
 	"changeme/internal/modules"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -10,16 +12,36 @@ import (
 
 // ModuleManager is the desktop API exposed to Vue through generated bindings.
 type ModuleManager struct {
-	core   *modules.Manager
-	app    *application.App
-	window *application.WebviewWindow
+	install moduleInstall
+	core    *modules.Manager
+	app     *application.App
+	window  *application.WebviewWindow
 }
 
 func (m *ModuleManager) ServiceStartup(context.Context, application.ServiceOptions) error {
 	_, err := m.core.ScanModules()
-	return err
+	if err != nil {
+		return err
+	}
+	for _, id := range strings.Split(os.Getenv("RUNE_RESUME_MODULES"), ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			if err = m.core.StartService(id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
-func (m *ModuleManager) ServiceShutdown() error                   { return m.core.Shutdown() }
+func (m *ModuleManager) ServiceShutdown() error {
+	m.install.mu.Lock()
+	m.install.closed = true
+	if m.install.cancel != nil {
+		m.install.cancel()
+	}
+	m.install.mu.Unlock()
+	m.install.work.Wait()
+	return m.core.Shutdown()
+}
 func (m *ModuleManager) ScanModules() (modules.ScanResult, error) { return m.core.ScanModules() }
 func (m *ModuleManager) SaveConfig(moduleID string, configMap map[string]any) error {
 	return m.core.SaveConfig(moduleID, configMap)

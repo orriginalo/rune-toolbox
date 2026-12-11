@@ -234,3 +234,9 @@ Wails SingleInstance is keyed by the shared data root: a repeated Start Menu lau
 - `module_root_dev.go`: now shares production's programs/modules catalog via installedModuleRoot; missing legacy/source siblings bootstrap once, existing installed code is not overwritten by source scans. Data/settings remain centralized.
 - Tests: archive traversal/collisions/symlinks/ambiguity/cancellation, nested import and replacement, existing settings preserved, broken ZIP leaves old code, first manual scan/save without a data directory.
 - Backup 0.4.1: recovery UI uses latest profile ZIP bytes from the profiles response and independent read-only GET /api/recovery-storage. The latter counts actual Ludusavi store files; large stores keep only that card loading. Creation/export engine is unchanged.
+
+### Installer transport and entry point — Toolbox 0.14.1
+
+- ModuleInstaller.vue exposes one installation button with local ZIP / remote GitHub choices, a keyboard-accessible menu and a focused repository dialog. Wails owns DOM drop handling; no competing Vue drop.prevent handler.
+- module_drop_windows.go registers DragAcceptFiles on main runtime readiness, intercepts WM_DROPFILES for that HWND only, converts DPI coordinates and delegates to Wails DOM hit-testing. module_drop_other.go is the non-Windows no-op. Existing marked-target validation remains in main.go.
+- Validation includes Windows native-message delivery to the ZIP importer, DPI conversion tests, and menu/picker/remote-dialog flows.

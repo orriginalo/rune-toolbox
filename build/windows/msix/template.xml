@@ -17,7 +17,7 @@
         PackageDisplayName="My Product"
         PublisherName="CN=My Company"
         PublisherDisplayName="My Company"
-        Version="0.14.0.0"
+        Version="0.14.1.0"
         PackageDescription="A rune-toolbox application">
         <Capabilities>
             <Capability Name="runFullTrust" />

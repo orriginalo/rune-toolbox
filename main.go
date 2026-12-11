@@ -66,6 +66,7 @@ func main() {
 				manager.window.Focus()
 			}
 		}},
+		Windows:     application.WindowsOptions{WndProcInterceptor: manager.interceptShellDrop},
 		Name:        "Rune Toolbox",
 		Description: "Personal module toolbox",
 		Services:    []application.Service{application.NewService(manager), application.NewService(notifier), application.NewService(overlay)},
@@ -88,6 +89,7 @@ func main() {
 		URL:              "/",
 	})
 	manager.window = window
+	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) { manager.enableShellDrop() })
 	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		target := event.Context().DropTargetDetails()
 		if target != nil && target.ElementID == "module-archive-drop" {

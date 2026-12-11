@@ -441,7 +441,7 @@ Result:
   config.json                  # created when settings are saved or a process starts
 ```
 
-Use Settings → Установка модулей → Выбрать архив, or drop one ZIP on the archive area. Native file drops are enabled only for the main window's marked import target. Other locations and the HUD do not import files. ZIP is supported; RAR/7z/TAR are not handled by this importer. Multiple module manifests produce an explicit ambiguity error instead of guessing which module to install. Non-module web manifests are not candidates.
+Use Settings → Установка модулей → Установить модуль → Локальный архив, or drop one ZIP on the installation area. The same button offers Удалённый репозиторий for the GitHub preview/build flow. Native file drops are enabled only for the main window's marked import target. Other locations and the HUD do not import files. ZIP is supported; RAR/7z/TAR are not handled by this importer. Multiple module manifests produce an explicit ambiguity error instead of guessing which module to install. Non-module web manifests are not candidates.
 
 A ZIP is a runtime package, not an instruction to run a build. Include any relative executable declared by command, built frontend assets, static ui entry and overlay entry. Static HTML/widget packages need no executable or module.build.json. Python modules may include their runtime source, lockfile and built frontend and use the uv command. For Go sources without an executable, use GitHub + module.build.json or build before packaging; ZIP import never executes build steps. Normal service/autostart behavior is then controlled by the manifest and existing user preference.
 
@@ -464,3 +464,7 @@ RUNE_HOME continues to override the complete runedeluxe root. Both dev and produ
 ### Recent recovery UI (Rune Backup 0.4.1)
 
 The recovery tab now presents four compact contents rows, an accessible export toggle and full-width action. Profile bytes represent latest valid non-safety ZIPs, not the whole archive history. Game-store size loads independently through GET /api/recovery-storage with a bounded background request when the tab opens, so a large store does not block status polling or profile loading. Recovery instructions are collapsed by default and expand once after each successful export; manual collapse is preserved on subsequent polls. Export requests, validation and console recovery behavior remain unchanged.
+
+### Windows file transport (Toolbox 0.14.1)
+
+The main composition-hosted window explicitly registers DragAcceptFiles after runtime readiness. Its WM_DROPFILES handler releases the HDROP handle, converts client coordinates to CSS pixels using the window DPI, and forwards paths through Wails DOM target detection. Only module-archive-drop accepts installation; the HUD and other regions remain excluded. Browser/WebView2 drops still use the standard Wails transport.

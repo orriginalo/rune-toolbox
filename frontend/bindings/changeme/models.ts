@@ -9,6 +9,9 @@ import * as installer$0 from "./internal/installer/models.js";
 import * as overlay$0 from "./internal/overlay/models.js";
 
 export interface InstallSnapshot {
+    "source": string;
+    "processed_bytes": number;
+    "total_bytes": number;
     "operation_id": string;
     "busy": boolean;
     "phase": string;

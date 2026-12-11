@@ -30,6 +30,10 @@ export function GetModuleInstall(): $CancellablePromise<$models.InstallSnapshot>
     return $Call.ByID(3363604062);
 }
 
+export function GetModuleOrder(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(3296465817);
+}
+
 export function GetModuleView(moduleID: string): $CancellablePromise<modules$0.ViewInfo> {
     return $Call.ByID(2431779458, moduleID);
 }
@@ -56,6 +60,10 @@ export function RunAction(moduleID: string, actionID: string): $CancellablePromi
 
 export function SaveConfig(moduleID: string, configMap: { [_ in string]?: any } | null): $CancellablePromise<void> {
     return $Call.ByID(1730024682, moduleID, configMap);
+}
+
+export function SaveModuleOrder(ids: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(322922700, ids);
 }
 
 export function ScanModules(): $CancellablePromise<modules$0.ScanResult> {

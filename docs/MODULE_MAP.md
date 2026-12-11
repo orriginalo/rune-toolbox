@@ -242,3 +242,9 @@ Wails SingleInstance is keyed by the shared data root: a repeated Start Menu lau
 - Validation includes Windows native-message delivery to the ZIP importer, DPI conversion tests, and menu/picker/remote-dialog flows.
 
 Toolbox 0.14.2: ModuleSidebar is a permanent native drop target (module-sidebar-drop); file drags show a temporary overlay above its contents. Both accepted targets route to the same importer. module:archive-drop opens Hub Settings for progress/errors and catalog refresh via ModuleInstaller.
+
+### Toolbox 0.15.0 — Explorer transport, installation progress, ordering
+
+- `module_drop_ole_windows.go` registers an IDropTarget with RegisterDragDrop on the main HWND/UI thread after OleInitialize. CF_HDROP is requested with DVASPECT_CONTENT / lindex=-1; ReleaseStgMedium releases borrowed data. Enter/leave emits module:file-drag, motion and drop route through existing Wails DOM hit-testing after screen/client/DPI conversion. WM_DROPFILES remains a fallback, not the Explorer hover transport. Composition hosting and HUD behavior remain unchanged.
+- `internal/installer/archive.go` optionally reports real selected-package uncompressed bytes while reading; `module_install_service.go` exposes source/processed_bytes/total_bytes and the separate activation phase. `InstallProgress.vue` renders progress in either installer surface; repository preparation/build is indeterminate rather than a fabricated percentage.
+- `ModuleSidebar.vue` uses SortableJS fallback pointer sorting (180ms, reduced-motion aware), avoiding the native file-drop channel. Alt+Up/Down also reorders focused module rows. `module_order.go` stores the ID list atomically in data/rune-toolbox/module_order.json; newly discovered modules append to the current order. Save errors remain visible.

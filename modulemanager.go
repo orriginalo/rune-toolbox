@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 
 	"changeme/internal/modules"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -12,6 +13,7 @@ import (
 
 // ModuleManager is the desktop API exposed to Vue through generated bindings.
 type ModuleManager struct {
+	orderMu sync.Mutex
 	install moduleInstall
 	core    *modules.Manager
 	app     *application.App

@@ -470,3 +470,11 @@ The recovery tab now presents four compact contents rows, an accessible export t
 The main composition-hosted window explicitly registers DragAcceptFiles after runtime readiness. Its WM_DROPFILES handler releases the HDROP handle, converts client coordinates to CSS pixels using the window DPI, and forwards paths through Wails DOM target detection. Only module-archive-drop and module-sidebar-drop accept installation; the HUD and other regions remain excluded. Browser/WebView2 drops still use the standard Wails transport.
 
 Toolbox 0.14.2 also accepts ZIP drops anywhere on the left sidebar, with a temporary file-drag hint. An accepted native drop opens Settings to show installation progress and errors. Existing IDs replace installed runtime code while preserving separate module data/configuration; a failed replacement rolls back.
+
+### Toolbox 0.15.0 transport and presentation
+
+Windows Explorer file drag/drop now uses a registered OLE IDropTarget on the main composition-hosted HWND. Native drag enter/leave drives the sidebar hint; CF_HDROP content is extracted and released through the OLE protocol. Screen coordinates are converted to client CSS coordinates before the existing marked-target check. WM_DROPFILES remains a fallback. Only the two documented import targets accept a package.
+
+Install status adds source, processed_bytes and total_bytes. ZIP progress measures actual uncompressed bytes of selected module files (excluded data and wrapper files do not count). Activation remains a distinct phase. Repository download/build uses indeterminate feedback because there is no reliable common percentage. Failed imports never render a successful completion.
+
+The main sidebar supports pointer drag sorting with SortableJS, or Alt+Up/Down on a focused module. Order persists by module ID in shared data/rune-toolbox/module_order.json, independently from manifests; new modules append, absent IDs are ignored. Reordering does not move module files or affect overlay layout.

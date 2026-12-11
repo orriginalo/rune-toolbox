@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { Archive, ChevronDown, Download, Github, LoaderCircle, Plus, X } from 'lucide-vue-next'
+import { Archive, ChevronDown, Download, Github, Plus, X } from 'lucide-vue-next'
 import { GetModuleInstall, PrepareModuleInstall, InstallPreparedModule, CancelModuleInstall, ImportModuleArchive, PickPath } from '../../bindings/changeme/modulemanager'
+import InstallProgress from './InstallProgress.vue'
 import type { InstallSnapshot } from '../../bindings/changeme/models'
 const emit = defineEmits<{ installed: [] }>()
 const repository = ref('')
@@ -38,13 +39,13 @@ let lastInstalledID = ''
 function accept(result: InstallSnapshot) {
  if(result.operation_id && result.operation_id!==snapshot.value?.operation_id || result.error && result.error!==snapshot.value?.error)error.value=''
  snapshot.value=result
- if(result.phase==='Импорт ZIP' && remoteOpen.value)closeRemote()
+ if(result.phase==='Распаковка архива' && remoteOpen.value)closeRemote()
  if(result.phase==='Установлен' && result.operation_id!==lastInstalledID){lastInstalledID=result.operation_id;if(remoteOpen.value)closeRemote();emit('installed')}
 }
 async function poll() {
  try { const result=await GetModuleInstall();if(!alive)return;accept(result);pollError.value='' }
  catch(cause){if(alive)pollError.value=String(cause)}
- finally{if(alive){loading.value=false;timer=setTimeout(poll,1000)}}
+ finally{if(alive){loading.value=false;timer=setTimeout(poll,snapshot.value?.busy ? 250 : 1000)}}
 }
 async function action(callback:()=>Promise<unknown>){error.value='';try{await callback();const result=await GetModuleInstall();if(alive)accept(result)}catch(cause){error.value=String(cause)}}
 async function chooseArchive(){
@@ -71,7 +72,7 @@ onUnmounted(()=>{alive=false;clearTimeout(timer);document.removeEventListener('p
   </div>
   <div v-if="loading" class="installer-skeleton" aria-label="Загрузка установщика" aria-busy="true"></div>
   <p v-if="!remoteOpen && (error || snapshot?.error || pollError)" class="installer-error" role="alert">{{ error || snapshot?.error || pollError }}</p>
-  <div v-if="!remoteOpen && snapshot?.phase" class="installer-phase" role="status"><LoaderCircle v-if="snapshot.busy" :size="14" aria-hidden="true"/>{{ snapshot.phase }}<button v-if="snapshot.busy" class="control" @click="action(CancelModuleInstall)">Отменить</button></div>
+  <InstallProgress v-if="!remoteOpen && snapshot?.phase" :snapshot="snapshot" @cancel="action(CancelModuleInstall)" />
   <details v-if="!remoteOpen && snapshot?.log"><summary>Журнал установки</summary><pre class="installer-log">{{ snapshot.log }}</pre></details>
   <dialog ref="dialog" class="modal installer-dialog" aria-labelledby="remote-install-title" @close="remoteClosed">
    <header class="installer-dialog-heading"><h2 id="remote-install-title">Удалённый репозиторий</h2><button class="control icon-button" type="button" aria-label="Закрыть установку" @click="closeRemote"><X :size="16" aria-hidden="true"/></button></header>
@@ -87,7 +88,7 @@ onUnmounted(()=>{alive=false;clearTimeout(timer);document.removeEventListener('p
     <details><summary>Шаги сборки и файлы</summary><pre>{{ snapshot.plan.recipe }}</pre></details>
     <button class="control primary" :disabled="snapshot.busy || choosingArchive || !!snapshot.plan.missing_tools?.length" @click="action(InstallPreparedModule)"><Download :size="16" aria-hidden="true"/>Собрать и установить</button>
    </div>
-   <div v-if="snapshot?.phase" class="installer-phase" role="status"><LoaderCircle v-if="snapshot.busy" :size="14" aria-hidden="true"/>{{ snapshot.phase }}<button v-if="snapshot.busy" class="control" @click="action(CancelModuleInstall)">Отменить</button></div>
+   <InstallProgress v-if="snapshot?.phase" :snapshot="snapshot" @cancel="action(CancelModuleInstall)" />
    <details v-if="snapshot?.log"><summary>Журнал установки</summary><pre class="installer-log">{{ snapshot.log }}</pre></details>
   </dialog>
  </section>

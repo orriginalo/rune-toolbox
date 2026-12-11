@@ -68,7 +68,7 @@ func (r contextReader) Read(b []byte) (int, error) {
 
 // ExtractArchive locates exactly one module, flattens only its outer wrappers,
 // and writes to an empty staging directory. Activation belongs to ModuleManager.
-func ExtractArchive(ctx context.Context, filename, destination string, log func(string)) (ArchiveModule, error) {
+func ExtractArchive(ctx context.Context, filename, destination string, log func(string), progress ...func(uint64, uint64)) (ArchiveModule, error) {
 	var module ArchiveModule
 	info, err := os.Stat(filename)
 	if err != nil {
@@ -161,6 +161,19 @@ func ExtractArchive(ctx context.Context, filename, destination string, log func(
 	}
 	defer root.Close()
 	log(fmt.Sprintf("Найден %s v%s · %s", module.Name, module.Version, module.ID))
+	var done, selectedBytes uint64
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.name, prefix) && !archiveSkip(strings.TrimPrefix(entry.name, prefix)) {
+			selectedBytes += entry.file.UncompressedSize64
+		}
+	}
+	report := func(n uint64) {
+		done += n
+		if len(progress) > 0 && progress[0] != nil {
+			progress[0](done, selectedBytes)
+		}
+	}
+	report(0)
 	count := 0
 	for _, entry := range entries {
 		if !strings.HasPrefix(entry.name, prefix) {
@@ -170,8 +183,7 @@ func ExtractArchive(ctx context.Context, filename, destination string, log func(
 		if relative == "" {
 			continue
 		}
-		first := strings.Split(relative, "/")[0]
-		if strings.EqualFold(first, ".data") || strings.EqualFold(first, ".git") || first == "__MACOSX" || relative == ".DS_Store" || strings.EqualFold(relative, "config.json") || strings.EqualFold(relative, ".toolbox.json") {
+		if archiveSkip(relative) {
 			continue
 		}
 		if err = ctx.Err(); err != nil {
@@ -199,7 +211,7 @@ func ExtractArchive(ctx context.Context, filename, destination string, log func(
 			in.Close()
 			return module, err
 		}
-		n, copyErr := io.Copy(out, io.LimitReader(contextReader{ctx, in}, int64(entry.file.UncompressedSize64)+1))
+		n, copyErr := io.Copy(out, io.LimitReader(contextReader{ctx, &archiveProgressReader{reader: in, report: report}}, int64(entry.file.UncompressedSize64)+1))
 		if copyErr == nil {
 			copyErr = out.Sync()
 		}
@@ -215,4 +227,22 @@ func ExtractArchive(ctx context.Context, filename, destination string, log func(
 	}
 	log(fmt.Sprintf("Распаковано файлов: %d", count))
 	return module, nil
+}
+
+func archiveSkip(relative string) bool {
+	first := strings.Split(relative, "/")[0]
+	return relative == "" || strings.EqualFold(first, ".data") || strings.EqualFold(first, ".git") || first == "__MACOSX" || relative == ".DS_Store" || strings.EqualFold(relative, "config.json") || strings.EqualFold(relative, ".toolbox.json")
+}
+
+type archiveProgressReader struct {
+	reader io.Reader
+	report func(uint64)
+}
+
+func (r *archiveProgressReader) Read(b []byte) (int, error) {
+	n, err := r.reader.Read(b)
+	if n > 0 {
+		r.report(uint64(n))
+	}
+	return n, err
 }

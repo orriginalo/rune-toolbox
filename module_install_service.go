@@ -10,15 +10,19 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 type InstallSnapshot struct {
-	OperationID string          `json:"operation_id"`
-	Busy        bool            `json:"busy"`
-	Phase       string          `json:"phase"`
-	Log         string          `json:"log"`
-	Error       string          `json:"error"`
-	Plan        *installer.Plan `json:"plan"`
+	Source         string          `json:"source"`
+	ProcessedBytes uint64          `json:"processed_bytes"`
+	TotalBytes     uint64          `json:"total_bytes"`
+	OperationID    string          `json:"operation_id"`
+	Busy           bool            `json:"busy"`
+	Phase          string          `json:"phase"`
+	Log            string          `json:"log"`
+	Error          string          `json:"error"`
+	Plan           *installer.Plan `json:"plan"`
 }
 
 func (m *ModuleManager) ImportModuleArchive(filename string) error {
@@ -35,7 +39,7 @@ func (m *ModuleManager) ImportModuleArchive(filename string) error {
 		return errors.New("установка уже выполняется")
 	}
 	old := m.install.state.Plan
-	m.install.state = InstallSnapshot{OperationID: m.install.nextID(), Busy: true, Phase: "Импорт ZIP"}
+	m.install.state = InstallSnapshot{OperationID: m.install.nextID(), Busy: true, Phase: "Распаковка архива", Source: filepath.Base(filename)}
 	ctx, cancel := context.WithCancel(context.Background())
 	m.install.cancel = cancel
 	m.install.work.Add(1)
@@ -50,9 +54,22 @@ func (m *ModuleManager) ImportModuleArchive(filename string) error {
 		if err == nil {
 			defer os.RemoveAll(stage)
 			var imported installer.ArchiveModule
-			imported, err = installer.ExtractArchive(ctx, absolute, stage, m.installLog)
+			last := time.Time{}
+			imported, err = installer.ExtractArchive(ctx, absolute, stage, m.installLog, func(done, total uint64) {
+				if done != total && time.Since(last) < 100*time.Millisecond {
+					return
+				}
+				last = time.Now()
+				m.install.mu.Lock()
+				m.install.state.ProcessedBytes = done
+				m.install.state.TotalBytes = total
+				m.install.mu.Unlock()
+			})
 			if err == nil {
 				if err = ctx.Err(); err == nil {
+					m.install.mu.Lock()
+					m.install.state.Phase = "Подключение модуля"
+					m.install.mu.Unlock()
 					err = m.core.InstallDirectory(stage, imported.ID)
 				}
 			}
@@ -116,7 +133,7 @@ func (m *ModuleManager) PrepareModuleInstall(repository string) error {
 		return errors.New("установка уже выполняется")
 	}
 	old := m.install.state.Plan
-	m.install.state = InstallSnapshot{OperationID: m.install.nextID(), Busy: true, Phase: "Проверка репозитория"}
+	m.install.state = InstallSnapshot{OperationID: m.install.nextID(), Busy: true, Phase: "Проверка репозитория", Source: repository}
 	ctx, cancel := context.WithCancel(context.Background())
 	m.install.cancel = cancel
 	m.install.work.Add(1)
@@ -154,6 +171,8 @@ func (m *ModuleManager) InstallPreparedModule() error {
 		return errors.New("сначала проверьте репозиторий")
 	}
 	m.install.state.Busy = true
+	m.install.state.ProcessedBytes = 0
+	m.install.state.TotalBytes = 0
 	m.install.state.Error = ""
 	m.install.state.Phase = "Сборка и установка"
 	m.install.state.OperationID = m.install.nextID()

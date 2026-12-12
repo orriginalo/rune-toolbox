@@ -21,6 +21,7 @@ export interface InstallSnapshot {
 }
 
 export interface OverlaySnapshot {
+    "fx": overlay$0.FXSession[] | null;
     "toastBottomInset": number;
     "hotkey": string;
     "hotkeyError": string;

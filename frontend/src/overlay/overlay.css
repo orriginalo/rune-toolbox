@@ -109,6 +109,9 @@
     min-width: 180px;
     min-height: 100px;
   }
+  .hud-widget-layer { position:absolute; inset:0; z-index:1; pointer-events:none; }
+  .hud-widget-layer.is-arranging { z-index:750000; }
+  .hud-widget-layer > .hud-widget { pointer-events:auto; }
   .hud-widget.is-editing {
     outline: 1px dashed rgba(255, 255, 255, 0.18);
     outline-offset: 0;

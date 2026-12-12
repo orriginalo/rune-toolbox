@@ -39,6 +39,48 @@ func overlayFixture(t *testing.T) (*OverlayService, <-chan modules.Event) {
 	return o, events
 }
 
+func TestFXOnlyKeepsPassiveSurfaceUntilCompletion(t *testing.T) {
+	o, _ := overlayFixture(t)
+	dir := filepath.Join(o.core.InstallationRoot(), "fx-only", "overlay")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "fx.html"), []byte("<!doctype html><body></body>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(dir), "manifest.json"), []byte(`{"id":"fx-only","name":"Effects","type":"widget","overlay":{"fx":"overlay/fx.html"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := o.core.ScanModules(); err != nil || len(result.Issues) > 0 {
+		t.Fatal(err, result.Issues)
+	}
+	if err := o.RefreshWidgets(); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := o.Snapshot().Widgets["fx-only"]; exists {
+		t.Fatal("FX-only created a widget layout")
+	}
+	if err := o.EmitFx("rune-timer", nil); err == nil {
+		t.Fatal("undeclared FX accepted")
+	}
+	if err := o.EmitFx("fx-only", map[string]any{"effect": "welcome"}); err != nil {
+		t.Fatal(err)
+	}
+	s := o.Snapshot()
+	if !s.Visible || s.Interactive || len(s.FX) != 1 {
+		t.Fatal("FX did not open passive surface", s)
+	}
+	f := s.FX[0]
+	o.AckFx(f.ModuleID, f.Token, f.LastEvent)
+	if !o.Snapshot().Visible {
+		t.Fatal("ack hid running animation")
+	}
+	o.FinishFx(f.ModuleID, f.Token, f.LastEvent)
+	if o.Snapshot().Visible {
+		t.Fatal("completed FX retained passive window")
+	}
+}
+
 func TestHUDTransitionsAndLayoutPersistence(t *testing.T) {
 	o, _ := overlayFixture(t)
 	o.width = 1280

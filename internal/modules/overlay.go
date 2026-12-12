@@ -115,6 +115,21 @@ func (m *Manager) GetOverlayView(id string) (ViewInfo, error) {
 	}
 	return m.staticViewFor("overlay:"+id, r.dir, r.manifest.Overlay.Entry, true)
 }
+func (o *Overlay) HasWidget() bool {
+	return o != nil && (o.Entry != "" || o.QuickToggle || len(o.QuickActions) > 0)
+}
+func (m *Manager) GetFXView(id string) (ViewInfo, error) {
+	m.operations.Lock()
+	defer m.operations.Unlock()
+	r, err := m.lookup(id)
+	if err != nil {
+		return ViewInfo{}, err
+	}
+	if r.manifest.Overlay == nil || r.manifest.Overlay.FX == "" {
+		return ViewInfo{}, errors.New("module has no FX layer")
+	}
+	return m.staticViewFor("fx:"+id, r.dir, r.manifest.Overlay.FX, true)
+}
 func (m *Manager) OverlayManifest(id string) (Manifest, error) {
 	m.operations.Lock()
 	defer m.operations.Unlock()

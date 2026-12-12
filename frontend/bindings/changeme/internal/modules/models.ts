@@ -78,6 +78,7 @@ export interface Notification {
 }
 
 export interface Overlay {
+    "fx"?: string;
     "entry"?: string;
     "width": number;
     "height": number;

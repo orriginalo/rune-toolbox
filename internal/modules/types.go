@@ -31,6 +31,7 @@ type Field struct {
 	Default     any      `json:"default"`
 }
 type Overlay struct {
+	FX           string   `json:"fx,omitempty"`
 	Entry        string   `json:"entry,omitempty"`
 	Width        int      `json:"width"`
 	Height       int      `json:"height"`
@@ -129,8 +130,13 @@ func validateManifest(m *Manifest) error {
 				return err
 			}
 		}
-		if o.Entry == "" && !o.QuickToggle && len(o.QuickActions) == 0 {
-			return fmt.Errorf("overlay requires entry or quick controls")
+		if o.FX != "" {
+			if err := (ModuleUI{Type: "static", Entry: o.FX}).validate(); err != nil {
+				return fmt.Errorf("overlay.fx: %w", err)
+			}
+		}
+		if o.Entry == "" && o.FX == "" && !o.QuickToggle && len(o.QuickActions) == 0 {
+			return fmt.Errorf("overlay requires entry, fx or quick controls")
 		}
 		if o.QuickToggle && m.Type != "service" && m.Type != "hybrid" {
 			return fmt.Errorf("quick_toggle requires a service or hybrid")
@@ -148,10 +154,10 @@ func validateManifest(m *Manifest) error {
 			o.QuickActions = []string{}
 		}
 	}
-	if m.Type == "widget" && (m.Command != "" || m.Overlay == nil || m.Overlay.Entry == "" || len(m.Actions) > 0 || m.Autostart) {
-		return fmt.Errorf("widget must have overlay entry and no process/actions/autostart")
+	if m.Type == "widget" && (m.Command != "" || m.Overlay == nil || (m.Overlay.Entry == "" && m.Overlay.FX == "") || len(m.Actions) > 0 || m.Autostart) {
+		return fmt.Errorf("widget must have overlay entry or fx and no process/actions/autostart")
 	}
-	uiOnly := m.Type == "widget" || (m.Type == "utility" && ((m.UI != nil && m.UI.Type == "static") || (m.Overlay != nil && m.Overlay.Entry != "")))
+	uiOnly := m.Type == "widget" || (m.Type == "utility" && ((m.UI != nil && m.UI.Type == "static") || (m.Overlay != nil && (m.Overlay.Entry != "" || m.Overlay.FX != ""))))
 	if m.Command == "" && (!uiOnly || len(m.Actions) != 0 || m.Autostart) {
 		return fmt.Errorf("command is required except for UI-only modules")
 	}

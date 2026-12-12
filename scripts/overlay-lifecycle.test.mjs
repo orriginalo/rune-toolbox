@@ -9,7 +9,7 @@ function fixture() {
   const timers=new Map(), listeners=new Map(), messages=[];
   const nativeTimeout=(fn,delay=0)=>{const id=++serial;timers.set(id,{fn,due:now+Math.max(1,delay)});return id};
   const parent={postMessage:message=>messages.push(message)};
-  const context={console, parent, performance:{now:()=>now}, document:{body:{dataset:{}},head:{append(){}},createElement:()=>({}),getAnimations:()=>[]},
+  const context={console, parent, performance:{now:()=>now}, document:{documentElement:{style:{setProperty(){}}},body:{dataset:{},style:{setProperty(){}}},head:{append(){}},createElement:()=>({}),getAnimations:()=>[]},
     setTimeout:nativeTimeout,clearTimeout:id=>timers.delete(id),requestAnimationFrame:fn=>nativeTimeout(()=>fn(now),16),cancelAnimationFrame:id=>timers.delete(id),
     addEventListener:(name,fn)=>listeners.set(name,fn)};
   context.window=context;
@@ -20,6 +20,30 @@ function fixture() {
   return {context,message,init,advance,messages,timers};
 }
 const settle=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
+
+test('FX waits for subscription, validates origin and captures completion event ID',async()=>{
+ const f=fixture(),api=f.context.RuneOverlay,received=[];
+ f.message({type:'rune:overlay:init',surface:'overlay',role:'fx',mode:'hud',visible:true,interactive:false});
+ f.message({type:'rune:fx:event',eventId:1,payload:'first'});await settle();
+ assert.equal(received.length,0);
+ const off=api.onFx((payload,id)=>received.push([payload,id]));await settle();
+ assert.deepEqual(received,[['first',1]]);
+ assert.ok(f.messages.some(m=>m.type==='rune:fx:ready'));
+ const done=api.fxDone();
+ f.message({type:'rune:fx:event',eventId:2,payload:'second'});
+ f.message({type:'rune:fx:event',eventId:3,payload:'spoof'},'http://evil');
+ await done;assert.equal(f.messages.find(m=>m.type==='rune:fx:done').eventId,1);
+ assert.deepEqual(received,[['first',1],['second',2]]);
+ off();await settle();assert.ok(f.messages.some(m=>m.type==='rune:fx:not-ready'));
+ assert.equal(f.context.document.body.dataset.role,'fx');
+});
+
+test('widget emitFx uses the scoped host RPC',async()=>{
+ const f=fixture();f.init();const call=f.context.RuneOverlay.emitFx({effect:'jackpot'});await settle();
+ const request=f.messages.find(m=>m.method==='emitFx');assert.equal(request.args.payload.effect,'jackpot');
+ assert.equal(request.args.moduleId,undefined);
+ f.message({type:'rune:overlay:result',id:request.id,value:null});await call;
+});
 test('hidden widget suspends timeouts, intervals and frames; resume preserves remaining delay without catch-up',async()=>{
   const f=fixture();f.init();await settle();const calls=[];
   f.context.setInterval(value=>calls.push(value),100,'tick');

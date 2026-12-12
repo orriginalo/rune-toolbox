@@ -13,8 +13,24 @@ import * as modules$0 from "./internal/modules/models.js";
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function AckFx(id: string, token: number, through: number): $CancellablePromise<void> {
+    return $Call.ByID(3154730860, id, token, through);
+}
+
 export function Call(id: string, method: string, args: { [_ in string]?: any } | null): $CancellablePromise<any> {
     return $Call.ByID(2988570169, id, method, args);
+}
+
+export function EmitFx(id: string, payload: any): $CancellablePromise<void> {
+    return $Call.ByID(988514468, id, payload);
+}
+
+export function FinishFx(id: string, token: number, through: number): $CancellablePromise<void> {
+    return $Call.ByID(2774077660, id, token, through);
+}
+
+export function GetFXView(id: string): $CancellablePromise<modules$0.ViewInfo> {
+    return $Call.ByID(774364204, id);
 }
 
 export function GetView(id: string): $CancellablePromise<modules$0.ViewInfo> {

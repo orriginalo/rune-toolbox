@@ -226,6 +226,7 @@ The overlay is a second, pre-created Wails window owned by the Toolbox core. Mod
 ```json
 "overlay": {
   "entry": "overlay/index.html",
+  "fx": "overlay/fx.html",
   "width": 340,
   "height": 220,
   "pinnable": true,
@@ -235,15 +236,17 @@ The overlay is a second, pre-created Wails window owned by the Toolbox core. Mod
 }
 ```
 
-All descriptor fields are optional, but either `entry` or at least one quick control is required. Width/height default to 340/220; allowed content dimensions are 180–1200 / 100–1000 px. These are content dimensions on the HUD canvas; pinning does not create another native window or add titlebar height. Boolean defaults are false; quick_actions defaults to an empty list. Action IDs must reference declared `actions`; quick_toggle is allowed only for service/hybrid.
+All descriptor fields are optional, but `entry`, `fx` or at least one quick control is required. Width/height default to 340/220; allowed content dimensions are 180–1200 / 100–1000 px. These are content dimensions on the HUD canvas; pinning does not create another native window or add titlebar height. Boolean defaults are false; quick_actions defaults to an empty list. Action IDs must reference declared `actions`; quick_toggle is allowed only for service/hybrid. FX-only modules have no widget rectangle, Widget tab or menu toggle; their effects render on demand (see section 13).
 
 Three modes:
 
-- **UI-only:** `type: "widget"`, a local overlay.entry, no command, actions or autostart. Existing utility can also omit command when it has static UI or overlay.entry and no actions/autostart. Widget modules never start a child process.
+- **UI-only:** `type: "widget"`, a local overlay.entry and/or overlay.fx, no command, actions or autostart. Existing utility can also omit command when it has static UI or overlay.entry/overlay.fx and no actions/autostart. Widget modules never start a child process.
 - **Auto card:** omit entry and declare quick_toggle and/or quick_actions. The host renders status, service toggle and selected action buttons, with confirmations for destructive actions.
 - **Backend + custom UI:** service/hybrid/utility with command and overlay.entry. Custom HTML owns its layout; quick controls are for auto cards and are not appended over custom content.
 
 `overlay.entry` follows the same validation as static ui: relative `.html`/`.htm` entry in a dedicated public subdirectory. Absolute paths, URL entries, traversal and serving the module root are rejected. Only the entry's directory is served on a separate random loopback origin. Assets must use relative paths. Secrets/configs stay outside this directory. Existing `ui` URL and static forms remain supported and independent of overlay.
+
+`overlay.fx` uses the same path rules and confined static serving, with its own loopback origin and the injected RuneOverlay bridge. It may share a public directory with the widget, but must not contain configs or secrets.
 
 ### Injected style and bridge
 
@@ -257,10 +260,13 @@ await api.setSetting('draft', {text: 'Remember this', updated: Date.now()});
 const off = api.onMessage(event => console.log(event));
 ```
 
-Methods return Promises; errors reject. `onMessage` returns an unsubscribe callback.
+RPC methods return Promises; errors reject. `onMessage`, `onBeforeHide` and `onFx` return unsubscribe callbacks.
 
 | Method | Contract |
 |---|---|
+| `emitFx(payload)` | Sends JSON (max64 KiB) to this module's overlay.fx; also works from the Hub Widget tab. Rejects if overlay.fx is absent. Available to ordinary widget frames |
+| `onFx(callback)` | FX-frame subscription; callback receives `(payload, eventId)`. First payload waits for a subscription; returns unsubscribe |
+| `fxDone(eventId?)` | Completes the current FX batch, unloading an on-demand frame. Defaults to latest received eventId. Older completions cannot discard newer events. Persistent frames remain mounted |
 | `runAction(actionId, payload?)` | Runs a declared action of this module; payload is JSON (max 8 KiB), passed as `TOOLBOX_PAYLOAD` environment variable. Existing config/module-dir env and process lifecycle apply. Host confirms danger/confirm actions |
 | `getSetting(key)` | Reads schema-backed config first, otherwise durable widget data; missing key returns null |
 | `setSetting(key, value)` | Schema keys use SaveConfig validation and restart rules. Other keys persist in `<module>/.data/overlay.json`. Keys: letters/digits/underscore/dot/hyphen, start with letter/digit, max100 chars. JSON value max1 MiB. Path settings must be changed in Toolbox settings, not through this bridge |
@@ -279,7 +285,7 @@ Event shapes:
 {type: 'notification', moduleId: 'rune-timer', key: '...', title: 'Таймер', message: 'Время вышло', soundMode: 'overlay'}
 ```
 
-The bridge uses source/origin-checked postMessage to the host frame. The host supplies the module ID from the selected manifest, not from widget requests. Storage is durable on disk; browser localStorage is tied to a temporary origin and must not be used as the sole durable store. These are trusted installed modules, not an OS security sandbox. Ordinary static `ui` keeps its existing theme-only API; this bridge is injected only into overlay entries.
+The bridge uses source/origin-checked postMessage to the host frame. The host supplies the module ID from the selected manifest, not from widget requests. Storage is durable on disk; browser localStorage is tied to a temporary origin and must not be used as the sole durable store. These are trusted installed modules, not an OS security sandbox. Ordinary static `ui` keeps its existing theme-only API; this bridge is injected only into overlay entry/fx files.
 
 ### HUD window, layout and persistence (0.8.0)
 
@@ -510,3 +516,72 @@ Supported levels: info, success, warn, error. id is optional (max128 bytes); tit
 `RuneOverlay.notify(title, message, key, {id, level, silent, sound, progress})` exposes the same options. key is legacy once-only delivery dedup; id is an ephemeral upsert key. Leave key empty when repeatedly updating a card. Module names/icons come from the manifest, not from caller-provided identity. Core timer alarms retain durable dedup and use the timer gong; iframe notifications use soundMode=native so legacy first-party timer UI does not beep again.
 
 NotificationCenter bindings: Snapshot(), SaveSettings({volume,muted,dnd}), Dismiss(id), Preview(level). volume is 0..1. Settings live in data/rune-toolbox/notifications.json and are included in normal Rune data export. Muted disables audio only; DND clears visible cards and suppresses new cards and sounds, including timer alerts. There is no deferred notification burst after DND. These settings never stop module processes, timers, scheduled work or backend logs. Hub settings include volume, mute, DND and a preview. Overlay toolbar provides mute/DND shortcuts.
+
+## 13. Full-screen FX (Toolbox 0.18.0)
+
+`overlay.fx` is an optional local HTML entry for full-monitor visual effects. It works alongside a compact custom widget/auto-card or alone, without overlay.entry or quick controls. Keep the interactive widget's dimensions compact; do not enlarge it to draw effects. FX uses a separate transparent iframe in the existing HUD window, with fixed inset:0, pointer-events:none!important, inert and tabindex=-1. It cannot cover another widget's hit area or take keyboard focus. Layer order: widgets → FX → Arrangement controls → toolbar/notifications/dialogs. FX does not change module service lifetime, layout, pinning or the hotkey.
+
+### Event sources
+
+From an ordinary widget (including its Hub Widget tab):
+
+```js
+await RuneOverlay.emitFx({effect: 'jackpot', amount: 1500});
+```
+
+From the module's process, write one stdout line:
+
+```text
+@@HUB:{"type":"fx","payload":{"effect":"jackpot","amount":1500}}
+```
+
+The host supplies module identity and forwards only to that module's FX iframe. Valid FX IPC is not copied into raw console logs. Payload may be any JSON value, max64 KiB; overlay.fx must be declared. Invalid messages are logged as warnings. FX is delivered through the dedicated onFx channel, not onMessage/module:event inside widgets.
+
+### Receiving and completing effects
+
+The host injects the SDK before module scripts. A minimal overlay/fx.html:
+
+```html
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body { margin:0; width:100%; height:100%; overflow:hidden; background:transparent }
+#effect { position:fixed; inset:0; display:grid; place-items:center; color:#EDEDEF }
+</style></head>
+<body><div id="effect"></div>
+<script>
+addEventListener('DOMContentLoaded', async () => {
+  const api = window.RuneOverlay;
+  await api.ready;
+  const element = document.querySelector('#effect');
+  // Queue animations so completion means this whole batch is finished.
+  let chain = Promise.resolve();
+  api.onFx((payload, eventId) => {
+    chain = chain.then(async () => {
+      element.textContent = payload.effect === 'jackpot' ? `Jackpot: ${payload.amount}` : '';
+      try {
+        await element.animate([{opacity:0},{opacity:1,offset:.2},{opacity:0}],
+          {duration:1800,easing:'ease-out'}).finished;
+      } finally {
+        element.textContent = '';
+        await api.fxDone(eventId);
+      }
+    });
+  });
+});
+</script></body></html>
+```
+
+onFx(callback) returns unsubscribe; callbacks receive payload and a monotonically increasing eventId. Registration signals readiness. The host retains the first event and any following events until the iframe actually subscribes, even if HTML load or async initialization takes time. Delivery preserves per-module order. Repeated state snapshots do not replay acknowledged events. This is an in-memory animation queue, not durable messaging across process restarts.
+
+fxDone() completes the latest received batch; optional fxDone(eventId) captures a particular event for queued/async animations. A completion older than the newest event cannot remove its frame. For concurrent animations, coordinate their completion or serialize them as above. FX frames are display-only: runAction, emitFx and scheduleNotification calls from FX are rejected; trigger work from the ordinary widget/process.
+
+### Mounting and safety limits
+
+- A visible ordinary widget keeps its FX iframe mounted in interactive mode; visible pinned widgets keep it mounted in passive HUD. fxDone clears the current lease/payloads but leaves such a persistent iframe loaded. Clear the visual animation yourself when it finishes.
+- If the widget is disabled, hidden on overlay close, or absent (FX-only), a new FX event mounts its frame on demand. The hidden regular widget is not enabled or resumed. FX itself stays unpaused during playback.
+- fxDone unloads a demand-only frame. A safety lease expires 30 seconds after the last accepted event, including while waiting for onFx. Queue limits: 32 active FX modules, 32 unacknowledged events per module, 128 total. Overflow rejects SDK calls or logs stdout routing warnings.
+- Pending/playing FX keeps the native HUD visible even with no pinned widgets or notifications. Passive playback uses the existing NOACTIVATE/click-through path; completion/timeout hides the window if nothing else needs it. In interactive mode only the FX iframe is click-through; compact widget controls continue receiving input. Native window limitations for exclusive-fullscreen games still apply.
+- data-mode remains hub/overlay/hud; FX receives mode=hud, surface=overlay, visible=true and interactive=false. data-role=fx distinguishes FX from widget content. HTML/body backgrounds are forced transparent. Use relative assets and keep any private module files outside the public directory.
+
+Host implementation: GetFXView, EmitFx, AckFx, FinishFx on OverlayService; snapshot.fx holds bounded sessions with moduleId/token/lastEvent/events. These bindings are transport details; module HTML should use RuneOverlay SDK methods.

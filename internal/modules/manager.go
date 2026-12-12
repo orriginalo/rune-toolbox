@@ -171,6 +171,7 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 		if current != nil && (!reflect.DeepEqual(current.manifest.UI, manifest.UI) || !reflect.DeepEqual(current.manifest.Overlay, manifest.Overlay)) {
 			m.closeStaticView(manifest.ID)
 			m.closeStaticView("overlay:" + manifest.ID)
+			m.closeStaticView("fx:" + manifest.ID)
 		}
 		m.mu.Lock()
 		if current == nil {
@@ -201,6 +202,7 @@ func (m *Manager) ScanModules() (ScanResult, error) {
 		}
 		m.closeStaticView(record.manifest.ID)
 		m.closeStaticView("overlay:" + record.manifest.ID)
+		m.closeStaticView("fx:" + record.manifest.ID)
 		m.mu.Lock()
 		delete(m.records, record.manifest.ID)
 		m.mu.Unlock()

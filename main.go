@@ -41,12 +41,18 @@ func main() {
 	exe, _ := recoveryExecutable()
 	os.Setenv("TOOLBOX_EXECUTABLE", exe)
 	manager := &ModuleManager{}
+	var overlay *OverlayService
 	notifier, err := newNotificationCenter(layout.Module("rune-toolbox"))
 	if err != nil {
 		log.Fatal(err)
 	}
 	manager.core, err = modules.NewWithData(root, layout.Data(), func(event modules.Event) {
 		manager.app.Event.Emit("module:event", event)
+		if event.Kind == "fx" && overlay != nil {
+			if err := overlay.enqueueFX(event.ModuleID, event.Data); err != nil {
+				manager.app.Logger.Warn("FX event", "module", event.ModuleID, "error", err)
+			}
+		}
 		notifier.handle(event)
 	})
 	if err != nil {
@@ -56,7 +62,7 @@ func main() {
 	if err = manager.startSnapshotServer(); err != nil {
 		log.Fatal(err)
 	}
-	overlay, err := newOverlayService(manager.core)
+	overlay, err = newOverlayService(manager.core)
 	if err != nil {
 		log.Fatal(err)
 	}

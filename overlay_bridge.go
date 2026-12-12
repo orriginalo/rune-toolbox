@@ -19,6 +19,8 @@ func (o *OverlayService) Call(id, method string, args map[string]any) (any, erro
 	}
 	str := func(key string) string { s, _ := args[key].(string); return s }
 	switch method {
+	case "emitFx":
+		return nil, o.EmitFx(id, args["payload"])
 	case "getSetting":
 		return o.core.GetOverlaySetting(id, str("key"))
 	case "setSetting":

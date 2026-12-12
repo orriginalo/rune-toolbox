@@ -47,17 +47,18 @@ func (m *Manager) consume(record *record, source *process, line string, stderr b
 		return
 	}
 	var payload struct {
-		ID      string   `json:"id"`
-		Silent  bool     `json:"silent"`
-		Sound   string   `json:"sound"`
-		Type    string   `json:"type"`
-		Percent *float64 `json:"percent"`
-		Message string   `json:"message"`
-		State   string   `json:"state"`
-		Text    string   `json:"text"`
-		Level   string   `json:"level"`
-		Title   string   `json:"title"`
-		Body    string   `json:"body"`
+		Payload json.RawMessage `json:"payload"`
+		ID      string          `json:"id"`
+		Silent  bool            `json:"silent"`
+		Sound   string          `json:"sound"`
+		Type    string          `json:"type"`
+		Percent *float64        `json:"percent"`
+		Message string          `json:"message"`
+		State   string          `json:"state"`
+		Text    string          `json:"text"`
+		Level   string          `json:"level"`
+		Title   string          `json:"title"`
+		Body    string          `json:"body"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "@@HUB:")), &payload); err != nil {
 		m.logLocked(record, "WARN", "Invalid IPC JSON: "+line)
@@ -68,6 +69,21 @@ func (m *Manager) consume(record *record, source *process, line string, stderr b
 		return
 	}
 	switch payload.Type {
+	case "fx":
+		if record.manifest.Overlay == nil || record.manifest.Overlay.FX == "" || len(payload.Payload) > 65536 {
+			m.logLocked(record, "WARN", "Invalid FX IPC (missing overlay.fx or payload exceeds 64 KiB)")
+			return
+		}
+		var value any
+		if len(payload.Payload) > 0 {
+			if err := json.Unmarshal(payload.Payload, &value); err != nil {
+				m.logLocked(record, "WARN", "Invalid FX payload")
+				return
+			}
+		}
+		if m.emit != nil {
+			m.emit(Event{ModuleID: record.manifest.ID, Revision: m.nextLocked(record), Kind: "fx", Data: value})
+		}
 	case "progress":
 		if payload.Percent == nil || math.IsNaN(*payload.Percent) || *payload.Percent < 0 || *payload.Percent > 100 {
 			m.logLocked(record, "WARN", "Invalid progress IPC")

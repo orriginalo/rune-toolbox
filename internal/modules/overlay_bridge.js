@@ -1,6 +1,27 @@
 (() => {
   const pending = new Map(),
-    listeners = new Set(), beforeHide = new Set(), inFlight = new Set();
+    listeners = new Set(),
+    beforeHide = new Set(),
+    inFlight = new Set();
+  const fxListeners = new Set(),
+    fxPending = [];
+  let lastFxEvent = 0;
+  function dispatchFx(event) {
+    lastFxEvent = event.eventId;
+    if (!fxListeners.size) {
+      if (fxPending.length < 32) fxPending.push(event);
+      return;
+    }
+    for (const callback of fxListeners) {
+      try {
+        Promise.resolve(callback(event.payload, event.eventId)).catch(
+          console.error,
+        );
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
   let serial = 0,
     hostOrigin = "*";
   let release;
@@ -23,7 +44,10 @@
         }),
     );
     inFlight.add(operation);
-    operation.then(() => inFlight.delete(operation), () => inFlight.delete(operation));
+    operation.then(
+      () => inFlight.delete(operation),
+      () => inFlight.delete(operation),
+    );
     return operation;
   }
   function dispatch(event) {
@@ -45,6 +69,19 @@
       context.mode =
         d.mode === "workspace" ? "hub" : d.mode === "pinned" ? "hud" : d.mode;
       document.body.dataset.mode = context.mode;
+      document.body.dataset.role = d.role || "widget";
+      if (d.role === "fx") {
+        document.documentElement.style.setProperty(
+          "background",
+          "transparent",
+          "important",
+        );
+        document.body.style.setProperty(
+          "background",
+          "transparent",
+          "important",
+        );
+      }
       document.body.dataset.pinned = String(d.pinned ?? d.mode === "pinned");
       for (const [k, v] of Object.entries(d.variables || {}))
         document.documentElement.style.setProperty(k, v);
@@ -62,14 +99,24 @@
       return;
     }
     if (e.origin !== hostOrigin) return;
+    if (d?.type === "rune:fx:event" && context.role === "fx") {
+      dispatchFx(d);
+      return;
+    }
     if (d?.type === "rune:overlay:prepare-hide") {
       (async () => {
         try {
-          await Promise.all([...beforeHide].map(callback => callback()));
+          await Promise.all([...beforeHide].map((callback) => callback()));
           await Promise.all([...inFlight]);
-          parent.postMessage({ type: "rune:overlay:hide-ready", id: d.id }, hostOrigin);
+          parent.postMessage(
+            { type: "rune:overlay:hide-ready", id: d.id },
+            hostOrigin,
+          );
         } catch (error) {
-          parent.postMessage({ type: "rune:overlay:hide-ready", id: d.id, error: String(error) }, hostOrigin);
+          parent.postMessage(
+            { type: "rune:overlay:hide-ready", id: d.id, error: String(error) },
+            hostOrigin,
+          );
         }
       })();
       return;
@@ -88,6 +135,28 @@
     get context() {
       return context;
     },
+    emitFx: (payload) => call("emitFx", { payload }),
+    onFx: (callback) => {
+      fxListeners.add(callback);
+      ready.then(() => {
+        if (fxListeners.has(callback)) {
+          parent.postMessage({ type: "rune:fx:ready" }, hostOrigin);
+          while (fxPending.length && fxListeners.size)
+            dispatchFx(fxPending.shift());
+        }
+      });
+      return () => {
+        fxListeners.delete(callback);
+        if (!fxListeners.size)
+          ready.then(() =>
+            parent.postMessage({ type: "rune:fx:not-ready" }, hostOrigin),
+          );
+      };
+    },
+    fxDone: (eventId = lastFxEvent) =>
+      ready.then(() =>
+        parent.postMessage({ type: "rune:fx:done", eventId }, hostOrigin),
+      ),
     runAction: (actionId, payload) => call("runAction", { actionId, payload }),
     getSetting: (key) => call("getSetting", { key }),
     setSetting: (key, value) => call("setSetting", { key, value }),

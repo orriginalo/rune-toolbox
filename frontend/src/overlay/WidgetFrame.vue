@@ -10,6 +10,12 @@ const props = defineProps<{
   visible?: boolean;
   pinned?: boolean;
   interactive?: boolean;
+  fx?: boolean;
+}>();
+const emit = defineEmits<{
+  fxReady: [];
+  fxDone: [eventId: number];
+  fxError: [message: string];
 }>();
 const frame = useTemplateRef<HTMLIFrameElement>("frame");
 const source = ref(""),
@@ -21,20 +27,45 @@ const confirmation = ref<{
 } | null>(null);
 let generation = 0,
   requests = 0;
-const paused = computed(() => props.mode !== "workspace" && props.visible === false);
+const paused = computed(
+  () => props.mode !== "workspace" && props.visible === false,
+);
 const deferredEvents = new Map<string, unknown>();
-const hideRequests = new Map<string, { resolve: () => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
-let frameReady = false, hideSerial = 0;
+const hideRequests = new Map<
+  string,
+  {
+    resolve: () => void;
+    reject: (error: Error) => void;
+    timer: ReturnType<typeof setTimeout>;
+  }
+>();
+let frameReady = false,
+  hideSerial = 0;
+let fxReady = false;
+function deliverFx(event: { id: number; payload: unknown }) {
+  if (!props.fx || !fxReady || !frame.value?.contentWindow || !source.value)
+    return false;
+  // Snapshots are Vue proxies; postMessage accepts only plain structured data.
+  post({
+    type: "rune:fx:event",
+    eventId: event.id,
+    payload: JSON.parse(JSON.stringify(event.payload)),
+  });
+  return true;
+}
 function prepareHide(): Promise<void> {
   if (!frameReady) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const id = String(++hideSerial);
-    const timer = setTimeout(() => { hideRequests.delete(id); reject(new Error("Виджет не подтвердил сохранение. Повторите скрытие.")); }, 20000);
+    const timer = setTimeout(() => {
+      hideRequests.delete(id);
+      reject(new Error("Виджет не подтвердил сохранение. Повторите скрытие."));
+    }, 20000);
     hideRequests.set(id, { resolve, reject, timer });
     post({ type: "rune:overlay:prepare-hide", id });
   });
 }
-defineExpose({ prepareHide });
+defineExpose({ prepareHide, deliverFx });
 function variables() {
   const css = getComputedStyle(document.documentElement);
   return Object.fromEntries(
@@ -57,6 +88,7 @@ function init() {
           ? "hud"
           : "overlay",
     surface: props.mode === "workspace" ? "hub" : "overlay",
+    role: props.fx ? "fx" : "widget",
     visible: props.visible ?? true,
     pinned: props.pinned ?? props.mode === "pinned",
     interactive: props.interactive ?? true,
@@ -64,7 +96,8 @@ function init() {
     variables: variables(),
   });
   if (!paused.value) {
-    for (const event of deferredEvents.values()) post({ type: "rune:overlay:event", event });
+    for (const event of deferredEvents.values())
+      post({ type: "rune:overlay:event", event });
     deferredEvents.clear();
   }
 }
@@ -80,6 +113,20 @@ async function message(event: MessageEvent) {
   )
     return;
   const data = event.data;
+  if (props.fx && data?.type === "rune:fx:ready") {
+    fxReady = true;
+    emit("fxReady");
+    return;
+  }
+  if (props.fx && data?.type === "rune:fx:not-ready") {
+    fxReady = false;
+    return;
+  }
+  if (props.fx && data?.type === "rune:fx:done") {
+    if (Number.isSafeInteger(data.eventId) && data.eventId >= 0)
+      emit("fxDone", data.eventId);
+    return;
+  }
   if (data?.type === "rune:overlay:ready") {
     frameReady = true;
     init();
@@ -88,13 +135,14 @@ async function message(event: MessageEvent) {
   if (data?.type === "rune:overlay:hide-ready") {
     const pending = hideRequests.get(data.id);
     if (pending) {
-      clearTimeout(pending.timer); hideRequests.delete(data.id);
+      clearTimeout(pending.timer);
+      hideRequests.delete(data.id);
       data.error ? pending.reject(new Error(data.error)) : pending.resolve();
     }
     return;
   }
   if (data?.type === "rune:overlay:escape") {
-    if (props.mode === "overlay") OverlayService.Hide();
+    if (!props.fx && props.mode === "overlay") OverlayService.Hide();
     return;
   }
   if (
@@ -113,6 +161,11 @@ async function message(event: MessageEvent) {
   }
   requests++;
   try {
+    if (
+      props.fx &&
+      ["runAction", "emitFx", "scheduleNotification"].includes(data.method)
+    )
+      throw Error("FX frames cannot start actions or schedule effects");
     if (data.method === "runAction") {
       const action = props.module.actions.find(
         (a) => a.id === data.args?.actionId,
@@ -143,12 +196,13 @@ async function message(event: MessageEvent) {
 }
 window.addEventListener("message", message);
 const off = Events.On("module:event", ({ data }) => {
-  if (data.moduleID !== props.module.id) return;
+  if (data.moduleID !== props.module.id || data.kind === "fx") return;
   const event = { type: "module", ...data };
   if (paused.value) {
     if (data.kind !== "log") {
       const key = `${data.kind}:${data.data?.key ?? ""}`;
-      if (deferredEvents.size >= 64 && !deferredEvents.has(key)) deferredEvents.delete(deferredEvents.keys().next().value!);
+      if (deferredEvents.size >= 64 && !deferredEvents.has(key))
+        deferredEvents.delete(deferredEvents.keys().next().value!);
       deferredEvents.set(key, event);
     }
   } else post({ type: "rune:overlay:event", event });
@@ -158,18 +212,27 @@ const offNotification = Events.On("overlay:message", ({ data }) => {
     post({ type: "rune:overlay:event", event: data });
 });
 watch(
-  () => props.module.id,
+  () => [
+    props.module.id,
+    props.fx ? props.module.overlay?.fx : props.module.overlay?.entry,
+  ],
   async () => {
     const turn = ++generation;
     source.value = "";
     frameReady = false;
+    fxReady = false;
     deferredEvents.clear();
     error.value = "";
     try {
-      const result = await OverlayService.GetView(props.module.id);
+      const result = await (props.fx
+        ? OverlayService.GetFXView(props.module.id)
+        : OverlayService.GetView(props.module.id));
       if (turn === generation) source.value = result.url;
     } catch (e) {
-      if (turn === generation) error.value = String(e);
+      if (turn === generation) {
+        error.value = String(e);
+        if (props.fx) emit("fxError", String(e));
+      }
     }
   },
   { immediate: true },
@@ -181,7 +244,10 @@ onScopeDispose(() => {
   off();
   offNotification();
   finishConfirm(false);
-  for (const pending of hideRequests.values()) { clearTimeout(pending.timer); pending.reject(new Error("Виджет выгружен")); }
+  for (const pending of hideRequests.values()) {
+    clearTimeout(pending.timer);
+    pending.reject(new Error("Виджет выгружен"));
+  }
   hideRequests.clear();
 });
 </script>
@@ -193,10 +259,18 @@ onScopeDispose(() => {
       :src="source"
       :title="module.name"
       class="module-frame overlay-frame"
-      sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
+      :class="{ 'fx-frame': fx }"
+      :sandbox="
+        fx
+          ? 'allow-scripts allow-same-origin'
+          : 'allow-scripts allow-same-origin allow-forms allow-downloads'
+      "
+      :tabindex="fx ? -1 : undefined"
+      :aria-hidden="fx ? true : undefined"
+      :inert="fx"
       @load="init"
     ></iframe>
-    <p v-else class="overlay-empty" role="status">
+    <p v-else-if="!fx" class="overlay-empty" role="status">
       {{ error || "Загрузка виджета…" }}
     </p>
     <ModalDialog

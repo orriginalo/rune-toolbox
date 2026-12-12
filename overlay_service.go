@@ -18,6 +18,7 @@ import (
 )
 
 type OverlaySnapshot struct {
+	FX               []state.FXSession       `json:"fx"`
 	ToastBottomInset int                     `json:"toastBottomInset"`
 	Hotkey           string                  `json:"hotkey"`
 	HotkeyError      string                  `json:"hotkeyError"`
@@ -27,6 +28,9 @@ type OverlaySnapshot struct {
 }
 
 type OverlayService struct {
+	fx               state.FXQueue
+	fxWake           chan struct{}
+	fxStop           chan struct{}
 	core             *modules.Manager
 	app              *application.App
 	store            *state.Store
@@ -62,7 +66,7 @@ func newOverlayService(core *modules.Manager) (*OverlayService, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &OverlayService{core: core, store: store, timers: map[string]*time.Timer{}, width: 1280, height: 720}, nil
+	return &OverlayService{core: core, store: store, timers: map[string]*time.Timer{}, width: 1280, height: 720, fxWake: make(chan struct{}, 1), fxStop: make(chan struct{})}, nil
 }
 
 func (o *OverlayService) createMain() {
@@ -104,6 +108,7 @@ func (o *OverlayService) createMain() {
 }
 
 func (o *OverlayService) ServiceStartup(context.Context, application.ServiceOptions) error {
+	go o.runFX()
 	if o.app != nil {
 		if screen := overlayMonitor(o.app); screen != nil {
 			o.mu.Lock()
@@ -117,7 +122,13 @@ func (o *OverlayService) ServiceStartup(context.Context, application.ServiceOpti
 func (o *OverlayService) ServiceShutdown() error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if o.closed {
+		return nil
+	}
 	o.closed = true
+	if o.fxStop != nil {
+		close(o.fxStop)
+	}
 	for _, timer := range o.timers {
 		timer.Stop()
 	}
@@ -128,11 +139,12 @@ func (o *OverlayService) Snapshot() OverlaySnapshot {
 	interactive, err, bottom := o.interactive, o.hotkeyError, o.toastBottomInset
 	o.mu.Unlock()
 	saved := o.store.Snapshot()
+	fx := o.fx.Snapshot()
 	visible := state.WindowVisible(interactive, saved.Widgets)
 	if o.notices != nil && o.notices.hasSurface() {
 		visible = true
 	}
-	return OverlaySnapshot{Hotkey: saved.Hotkey, HotkeyError: err, Interactive: interactive, Visible: visible, Widgets: saved.Widgets, ToastBottomInset: max(64, bottom)}
+	return OverlaySnapshot{Hotkey: saved.Hotkey, HotkeyError: err, Interactive: interactive, Visible: visible || len(fx) > 0, Widgets: saved.Widgets, ToastBottomInset: max(64, bottom), FX: fx}
 }
 func (o *OverlayService) broadcast() {
 	if o.app != nil {
@@ -275,6 +287,9 @@ func (o *OverlayService) SetHotkey(value string) error {
 func (o *OverlayService) RefreshWidgets() error {
 	definitions := []state.Definition{}
 	for _, m := range o.core.OverlayManifests() {
+		if !m.Overlay.HasWidget() {
+			continue
+		}
 		definitions = append(definitions, state.Definition{ID: m.ID, Width: m.Overlay.Width, Height: m.Overlay.Height})
 	}
 	width, height := o.viewport()

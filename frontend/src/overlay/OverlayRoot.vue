@@ -17,6 +17,8 @@ import { moduleIcon } from "../modules/icons";
 import ToggleSwitch from "../components/ToggleSwitch.vue";
 import HudWidget from "./HudWidget.vue";
 import type { Rect } from "./geometry";
+import FxLayer from './FxLayer.vue';
+import { hasOverlayWidget } from '../modules/navigation';
 import ToastStack from '../notifications/ToastStack.vue';
 import { useNotifications } from '../notifications/useNotifications';
 const {state:noticeState,ready:noticeReady,saving:noticeSaving,error:noticeError,save:saveNotices,dismiss:dismissNotice}=useNotifications();
@@ -29,9 +31,10 @@ const snapshot = ref<Awaited<ReturnType<typeof OverlayService.Snapshot>>>({
   visible: false,
   widgets: {},
   toastBottomInset:64,
+  fx:[],
 });
 const widgets = computed(() => snapshot.value.widgets ?? {});
-const catalog = computed(() => modules.value.filter((m) => m.overlay));
+const catalog = computed(() => modules.value.filter(hasOverlayWidget));
 const arranging = ref(false);
 const frames = new Map<string, InstanceType<typeof HudWidget>>();
 async function setWidgetVisible(id: string, value: boolean) {
@@ -93,6 +96,7 @@ const off = Events.On("overlay:state", ({ data }) => {
   if (!data.interactive || opened) arranging.value = false;
   if (!data.interactive && picker.value) picker.value.open = false;
   if (opened) void refresh();
+  else if(data.fx?.some((s:{moduleId:string})=>!modules.value.some(m=>m.id===s.moduleId)))void refresh();
 });
 onMounted(async () => {
   await perform(async () => {
@@ -201,6 +205,7 @@ onScopeDispose(() => {
     >
       Добавьте виджеты через меню «Виджеты»
     </p>
+    <div class="hud-widget-layer" :class="{'is-arranging':arranging}">
     <template v-for="module in catalog" :key="module.id">
       <HudWidget
         v-if="widgets[module.id]?.visible && states[module.id]"
@@ -226,6 +231,8 @@ onScopeDispose(() => {
         @hide="perform(() => setWidgetVisible(module.id, false))"
       />
     </template>
+    </div>
+    <FxLayer :modules="modules" :widgets="widgets" :sessions="snapshot.fx ?? []" :interactive="snapshot.interactive" @error="error=$event"/>
     <ToastStack :items="noticeState.items" :interactive="snapshot.interactive" :bottom-inset="snapshot.toastBottomInset" @dismiss="dismissNotice"/>
   </main>
 </template>

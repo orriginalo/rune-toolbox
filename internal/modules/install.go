@@ -40,6 +40,11 @@ func (m *Manager) InstallDirectory(stage, id string) error {
 			return fmt.Errorf("не найден виджет модуля: %w", err)
 		}
 	}
+	if manifest.Overlay != nil && manifest.Overlay.FX != "" {
+		if _, err = confinedPath(stage, manifest.Overlay.FX); err != nil {
+			return fmt.Errorf("не найден FX интерфейс модуля: %w", err)
+		}
+	}
 
 	m.operations.Lock()
 	if m.closed {
@@ -68,6 +73,7 @@ func (m *Manager) InstallDirectory(stage, id string) error {
 	}
 	m.closeStaticView(id)
 	m.closeStaticView("overlay:" + id)
+	m.closeStaticView("fx:" + id)
 	old, err := os.MkdirTemp(m.root, ".previous-*")
 	if err != nil {
 		m.operations.Unlock()

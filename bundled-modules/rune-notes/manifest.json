@@ -2,7 +2,7 @@
   "id": "rune-notes",
   "name": "Заметки",
   "description": "Файловый блокнот: записи, поиск и редактирование Markdown",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "icon": "notebook-pen",
   "type": "widget",
   "autostart": false,

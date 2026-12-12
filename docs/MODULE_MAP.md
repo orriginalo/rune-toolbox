@@ -1,5 +1,7 @@
 # Карта модулей Rune Ecosystem
 
+Toolbox 0.16.0: OverlayRoot mounts enabled widgets with v-if and retains them with v-show on overlay close. Injected overlay_lifecycle.js pauses managed timers, requestAnimationFrame and animations only for invisible overlay iframes; bridge RPC deadlines remain native. WidgetFrame gates hidden events, coalesces up to 64 latest non-log module updates and replays them on resume. Before explicit hide/HideAll, prepareHide propagates through HudWidget/ModuleOverlay/WidgetFrame and waits for RuneOverlay.onBeforeHide callbacks plus pending RPCs; failure keeps the widget mounted. Notes 0.2.2 flushes through that hook (source, bundled and installed assets).
+
 Toolbox 0.15.3: overlay geometry.ts and internal/overlay/layout.go use the entire monitor without edge insets. Legacy 1600x1200 caps are removed from geometry, SaveWidgetLayout and store loading. HudWidget controls move inside near the top edge, keeping them reachable without reserving canvas space.
 
 Проверено по исходникам 10 декабря 2026 года. Это навигатор для работы: сначала выбери нужный участок по карте, затем прочитай только его актуальный код и diff. Карта не заменяет проверку кода перед изменением. После изменения структуры, контрактов или запуска обновляй соответствующий раздел.

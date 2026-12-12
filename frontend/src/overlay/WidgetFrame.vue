@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onScopeDispose, ref, useTemplateRef, watch } from "vue";
+import { computed, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { Events } from "@wailsio/runtime";
 import { OverlayService } from "../../bindings/changeme";
 import type { ModuleManifest } from "../modules/types";
@@ -21,6 +21,20 @@ const confirmation = ref<{
 } | null>(null);
 let generation = 0,
   requests = 0;
+const paused = computed(() => props.mode !== "workspace" && props.visible === false);
+const deferredEvents = new Map<string, unknown>();
+const hideRequests = new Map<string, { resolve: () => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+let frameReady = false, hideSerial = 0;
+function prepareHide(): Promise<void> {
+  if (!frameReady) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const id = String(++hideSerial);
+    const timer = setTimeout(() => { hideRequests.delete(id); reject(new Error("Виджет не подтвердил сохранение. Повторите скрытие.")); }, 20000);
+    hideRequests.set(id, { resolve, reject, timer });
+    post({ type: "rune:overlay:prepare-hide", id });
+  });
+}
+defineExpose({ prepareHide });
 function variables() {
   const css = getComputedStyle(document.documentElement);
   return Object.fromEntries(
@@ -46,8 +60,13 @@ function init() {
     visible: props.visible ?? true,
     pinned: props.pinned ?? props.mode === "pinned",
     interactive: props.interactive ?? true,
+    paused: paused.value,
     variables: variables(),
   });
+  if (!paused.value) {
+    for (const event of deferredEvents.values()) post({ type: "rune:overlay:event", event });
+    deferredEvents.clear();
+  }
 }
 function finishConfirm(value: boolean) {
   confirmation.value?.resolve(value);
@@ -62,7 +81,16 @@ async function message(event: MessageEvent) {
     return;
   const data = event.data;
   if (data?.type === "rune:overlay:ready") {
+    frameReady = true;
     init();
+    return;
+  }
+  if (data?.type === "rune:overlay:hide-ready") {
+    const pending = hideRequests.get(data.id);
+    if (pending) {
+      clearTimeout(pending.timer); hideRequests.delete(data.id);
+      data.error ? pending.reject(new Error(data.error)) : pending.resolve();
+    }
     return;
   }
   if (data?.type === "rune:overlay:escape") {
@@ -115,11 +143,18 @@ async function message(event: MessageEvent) {
 }
 window.addEventListener("message", message);
 const off = Events.On("module:event", ({ data }) => {
-  if (data.moduleID === props.module.id)
-    post({ type: "rune:overlay:event", event: { type: "module", ...data } });
+  if (data.moduleID !== props.module.id) return;
+  const event = { type: "module", ...data };
+  if (paused.value) {
+    if (data.kind !== "log") {
+      const key = `${data.kind}:${data.data?.key ?? ""}`;
+      if (deferredEvents.size >= 64 && !deferredEvents.has(key)) deferredEvents.delete(deferredEvents.keys().next().value!);
+      deferredEvents.set(key, event);
+    }
+  } else post({ type: "rune:overlay:event", event });
 });
 const offNotification = Events.On("overlay:message", ({ data }) => {
-  if (data.moduleId === props.module.id)
+  if (data.moduleId === props.module.id && !paused.value)
     post({ type: "rune:overlay:event", event: data });
 });
 watch(
@@ -127,6 +162,8 @@ watch(
   async () => {
     const turn = ++generation;
     source.value = "";
+    frameReady = false;
+    deferredEvents.clear();
     error.value = "";
     try {
       const result = await OverlayService.GetView(props.module.id);
@@ -144,6 +181,8 @@ onScopeDispose(() => {
   off();
   offNotification();
   finishConfirm(false);
+  for (const pending of hideRequests.values()) { clearTimeout(pending.timer); pending.reject(new Error("Виджет выгружен")); }
+  hideRequests.clear();
 });
 </script>
 <template>

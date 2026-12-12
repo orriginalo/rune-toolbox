@@ -31,6 +31,8 @@ watch(
   (value) => (opacity.value = value),
 );
 const handles: Handle[] = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
+const moduleOverlay = ref<InstanceType<typeof ModuleOverlay>>();
+defineExpose({ prepareHide: () => moduleOverlay.value?.prepareHide() ?? Promise.resolve() });
 const placement = computed(() => ({
   left: rect.value.x + "px",
   top: rect.value.y + "px",
@@ -217,6 +219,7 @@ onScopeDispose(() => {
       :inert="!interactive"
     >
       <ModuleOverlay
+        ref="moduleOverlay"
         :module="module"
         :state="state"
         mode="overlay"

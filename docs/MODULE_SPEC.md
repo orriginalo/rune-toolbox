@@ -482,3 +482,11 @@ The main sidebar supports pointer drag sorting from the left-hand grip with Sort
 ### Overlay canvas bounds (Toolbox 0.15.3)
 
 Widget content may touch all four monitor edges and fill the complete overlay viewport. No toolbar/header safe area or 1600x1200 maximum is reserved; positions and sizes are clamped to the current monitor in CSS/DIP pixels. Near the upper edge the interactive widget controls move inside its content bounds; passive HUD still shows content only. Saved full-screen dimensions survive reopening and adapt to the active monitor.
+
+### Widget lifetime and pause (Toolbox 0.16.0)
+
+Disabled widgets (visible=false in overlay_state.json) are unmounted, including their iframe. Closing interactive overlay retains enabled non-pinned iframes but hides them and sets context.paused=true. Pinned visible widgets keep running in HUD. Reopening retains the same iframe and sets paused=false. Hub presentation is not paused by overlay visibility.
+
+The injected bridge suspends window.setTimeout, setInterval and requestAnimationFrame while paused, retaining pending delays and resuming without replaying missed ticks. CSS animations and already running Web Animations are paused. Backend services, wall-clock deadlines and core alarms continue. RPC replies and their native 15s deadlines are not suspended, so pending writes can finish. Hidden frames receive no logs/notification audio; at most 64 latest non-log module updates are coalesced and replayed after the resume context. This is UI scheduling suspension, not a complete JavaScript engine freeze: in-flight requests, Promise callbacks, workers and external sockets need module cooperation. Modules may inspect context.paused / context events to stop such work.
+
+RuneOverlay.onBeforeHide(callback) registers an async flush hook and returns an unsubscribe function. Explicit widget hide and Hide all wait for hooks and outstanding bridge calls before unmounting (20s host timeout). A failed save keeps the widget enabled and reports the error. This hook does not cover OS/process termination. Persist durable content, running timer deadlines and recoverable drafts in backend storage, not only in iframe memory. Notes 0.2.2 uses this hook; timer deadlines/notifications already belong to the core.

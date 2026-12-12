@@ -191,6 +191,7 @@ window.addEventListener("keydown", (event) => {
     void focusAfter(() => notebook.newNote());
   }
 });
+api.onBeforeHide?.(() => notebook.flush());
 api.onMessage((event) => {
   if (!ready) return;
   void notebook.synchronize(event);

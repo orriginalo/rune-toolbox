@@ -27,6 +27,15 @@ const snapshot = ref<Awaited<ReturnType<typeof OverlayService.Snapshot>>>({
 const widgets = computed(() => snapshot.value.widgets ?? {});
 const catalog = computed(() => modules.value.filter((m) => m.overlay));
 const arranging = ref(false);
+const frames = new Map<string, InstanceType<typeof HudWidget>>();
+async function setWidgetVisible(id: string, value: boolean) {
+  if (!value) await frames.get(id)?.prepareHide();
+  await OverlayService.SetWidgetVisible(id, value);
+}
+async function hideAll() {
+  await Promise.all([...frames.values()].map(frame => frame.prepareHide()));
+  await OverlayService.HideAll();
+}
 const active = ref(""),
   layers = ref<Record<string, number>>({}),
   transforming = ref(false),
@@ -129,7 +138,7 @@ onScopeDispose(() => {
               :label="'Показать ' + module.name"
               @update:model-value="
                 perform(() =>
-                  OverlayService.SetWidgetVisible(module.id, $event),
+                  setWidgetVisible(module.id, $event),
                 )
               "
             />
@@ -149,7 +158,7 @@ onScopeDispose(() => {
       </button>
       <button
         class="hud-toolbar-button"
-        @click="perform(() => OverlayService.HideAll())"
+        @click="perform(hideAll)"
       >
         <EyeOff :size="15" aria-hidden="true" />Скрыть всё
       </button>
@@ -186,7 +195,8 @@ onScopeDispose(() => {
     </p>
     <template v-for="module in catalog" :key="module.id">
       <HudWidget
-        v-if="widgets[module.id] && states[module.id]"
+        v-if="widgets[module.id]?.visible && states[module.id]"
+        :ref="(value) => { if (value) frames.set(module.id, value as InstanceType<typeof HudWidget>); else frames.delete(module.id) }"
         v-show="
           widgets[module.id]!.visible &&
           (snapshot.interactive || widgets[module.id]!.pinned)
@@ -205,7 +215,7 @@ onScopeDispose(() => {
         @opacity="
           perform(() => OverlayService.SetWidgetOpacity(module.id, $event))
         "
-        @hide="perform(() => OverlayService.SetWidgetVisible(module.id, false))"
+        @hide="perform(() => setWidgetVisible(module.id, false))"
       />
     </template>
   </main>

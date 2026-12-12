@@ -1,17 +1,17 @@
 (() => {
   const pending = new Map(),
-    listeners = new Set();
+    listeners = new Set(), beforeHide = new Set(), inFlight = new Set();
   let serial = 0,
     hostOrigin = "*";
   let release;
   const context = {};
   const ready = new Promise((r) => (release = r));
   function call(method, args = {}) {
-    return ready.then(
+    const operation = ready.then(
       () =>
         new Promise((resolve, reject) => {
           const id = String(++serial),
-            timer = setTimeout(() => {
+            timer = runeLifecycle.nativeTimeout(() => {
               pending.delete(id);
               reject(Error("Toolbox не ответил"));
             }, 15000);
@@ -22,6 +22,9 @@
           );
         }),
     );
+    inFlight.add(operation);
+    operation.then(() => inFlight.delete(operation), () => inFlight.delete(operation));
+    return operation;
   }
   function dispatch(event) {
     for (const callback of listeners) {
@@ -38,6 +41,7 @@
     if (d?.type === "rune:overlay:init") {
       hostOrigin = e.origin;
       Object.assign(context, d);
+      context.paused = d.surface === "overlay" && d.visible === false;
       context.mode =
         d.mode === "workspace" ? "hub" : d.mode === "pinned" ? "hud" : d.mode;
       document.body.dataset.mode = context.mode;
@@ -52,14 +56,28 @@
         visible: d.visible,
         interactive: d.interactive,
         pinned: d.pinned,
+        paused: context.paused,
       });
+      runeLifecycle.setPaused(context.paused);
       return;
     }
     if (e.origin !== hostOrigin) return;
+    if (d?.type === "rune:overlay:prepare-hide") {
+      (async () => {
+        try {
+          await Promise.all([...beforeHide].map(callback => callback()));
+          await Promise.all([...inFlight]);
+          parent.postMessage({ type: "rune:overlay:hide-ready", id: d.id }, hostOrigin);
+        } catch (error) {
+          parent.postMessage({ type: "rune:overlay:hide-ready", id: d.id, error: String(error) }, hostOrigin);
+        }
+      })();
+      return;
+    }
     if (d?.type === "rune:overlay:result") {
       const p = pending.get(d.id);
       if (!p) return;
-      clearTimeout(p.timer);
+      runeLifecycle.nativeClear(p.timer);
       pending.delete(d.id);
       d.error ? p.reject(Error(d.error)) : p.resolve(d.value);
     }
@@ -87,6 +105,10 @@
     onMessage: (callback) => {
       listeners.add(callback);
       return () => listeners.delete(callback);
+    },
+    onBeforeHide: (callback) => {
+      beforeHide.add(callback);
+      return () => beforeHide.delete(callback);
     },
   });
   addEventListener("keydown", (e) => {

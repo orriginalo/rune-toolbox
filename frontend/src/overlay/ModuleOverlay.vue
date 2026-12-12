@@ -19,6 +19,8 @@ const props = defineProps<{
 }>();
 const busy = ref(false),
   error = ref("");
+const widgetFrame = ref<InstanceType<typeof WidgetFrame>>();
+defineExpose({ prepareHide: () => widgetFrame.value?.prepareHide() ?? Promise.resolve() });
 const quickModule = computed(() => ({
   ...props.module,
   actions: props.module.actions
@@ -49,6 +51,7 @@ function run(action: ModuleAction) {
 </script>
 <template>
   <WidgetFrame
+    ref="widgetFrame"
     v-if="module.overlay?.entry"
     :module="module"
     :mode="mode"

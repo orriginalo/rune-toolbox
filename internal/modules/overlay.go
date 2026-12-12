@@ -18,6 +18,9 @@ import (
 //go:embed overlay_bridge.js
 var overlayBridge string
 
+//go:embed overlay_lifecycle.js
+var overlayLifecycle string
+
 //go:embed overlay-fonts/*.woff2
 var overlayFonts embed.FS
 var headTag = regexp.MustCompile(`(?i)<head(?:\s[^>]*)?>`)
@@ -46,7 +49,7 @@ func overlayHandler(next http.Handler, enabled bool, prefix string, host string)
 	if !enabled {
 		return next
 	}
-	injection := []byte(overlayCSS + "<script>" + overlayBridge + "</script>")
+	injection := []byte(overlayCSS + "<script>" + overlayLifecycle + overlayBridge + "</script>")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != host {
 			http.NotFound(w, r)

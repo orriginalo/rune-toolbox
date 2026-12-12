@@ -212,9 +212,12 @@ const offNotification = Events.On("overlay:message", ({ data }) => {
     post({ type: "rune:overlay:event", event: data });
 });
 watch(
-  () => [
-    props.module.id,
-    props.fx ? props.module.overlay?.fx : props.module.overlay?.entry,
+  // Compare primitive source fields individually. Catalog scans replace the
+  // manifest object on every overlay open without changing its HTML entry.
+  [
+    () => props.module.id,
+    () => props.fx,
+    () => props.fx ? props.module.overlay?.fx : props.module.overlay?.entry,
   ],
   async () => {
     const turn = ++generation;

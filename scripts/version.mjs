@@ -73,7 +73,7 @@ for (const file of ['build/windows/msix/template.xml', 'build/windows/msix/app_m
   await update(file, [[/(\bVersion=")([^"]+)(")/, native]])
 }
 await update('build/windows/nsis/wails_tools.nsh', [[/(!define INFO_PRODUCTVERSION ")([^"]+)(")/, next]])
-await update('build/windows/nsis/project.nsi', [[/(# Default ")([^"]+)(")/, next]])
+await update('build/windows/nsis/project.nsi', [[/^(!define INFO_PRODUCTVERSION ")([^"]+)("\r?)$/m, next]])
 for (const file of ['build/darwin/Info.plist', 'build/darwin/Info.dev.plist', 'build/ios/Info.plist']) {
   await update(file, [[/(<key>CFBundle(?:ShortVersionString|Version)<\/key>\s*<string>)([^<]+)(<\/string>)/g, next]])
 }

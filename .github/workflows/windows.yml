@@ -1,0 +1,130 @@
+name: Windows build and release
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release for the version in frontend/package.json
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check release version
+        id: version
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          node scripts/version.mjs --check
+          if ($LASTEXITCODE -ne 0) { throw 'Version metadata differs' }
+          $version = (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version
+          if ($env:REF_TYPE -eq 'tag' -and $env:REF_NAME -ne "v$version") { throw 'Tag differs from application version' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Install build tools
+        shell: pwsh
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Wails installation failed' }
+          choco install nsis --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
+          npm ci --prefix frontend
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend dependencies failed' }
+      - name: Verify
+        shell: pwsh
+        run: |
+          npm run build --prefix frontend
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed' }
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { throw 'Go tests failed' }
+          node --test scripts/overlay-lifecycle.test.mjs scripts/widget-frame-refresh.test.mjs scripts/notification-lifetime.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend tests failed' }
+          node scripts/overlay-geometry.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Geometry test failed' }
+      - name: Build application and installer
+        shell: pwsh
+        run: |
+          wails3 build BIN_DIR=bin/release
+          if ($LASTEXITCODE -ne 0) { throw 'Application build failed' }
+          ./scripts/package-windows.ps1
+          Copy-Item bin/release/rune-toolbox.exe bin/release/rune-toolbox-windows-amd64.exe
+      - name: Sign updater artifact
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          RELEASE_KEY: ${{ secrets.RUNE_UPDATE_PRIVATE_KEY }}
+        run: |
+          if (-not $env:RELEASE_KEY) { throw 'Configure RUNE_UPDATE_PRIVATE_KEY before releasing' }
+          $key = Join-Path $env:RUNNER_TEMP 'rune-update-key.pem'
+          try {
+            [IO.File]::WriteAllText($key, $env:RELEASE_KEY)
+            go run ./cmd/release -key $key -input bin/release/rune-toolbox-windows-amd64.exe -output bin/release/rune-toolbox-windows-amd64.exe.sig
+            if ($LASTEXITCODE -ne 0) { throw 'Update signing failed' }
+          } finally { Remove-Item -LiteralPath $key -ErrorAction SilentlyContinue }
+      - name: Checksums
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem bin/release -File | Where-Object { $_.Name -eq 'rune-toolbox-windows-amd64.exe' -or $_.Name -like '*-installer.exe' }
+          $lines = $files | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
+          [IO.File]::WriteAllLines((Join-Path $PWD 'bin/release/SHA256SUMS'), [string[]]$lines, [Text.UTF8Encoding]::new($false))
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: RuneToolbox-${{ steps.version.outputs.version }}-windows-amd64
+          path: |
+            bin/release/rune-toolbox-windows-amd64.exe
+            bin/release/*-installer.exe
+            bin/release/*.sig
+            bin/release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: RuneToolbox-${{ needs.build.outputs.version }}-windows-amd64
+          path: release
+      - name: Publish verified release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TARGET: ${{ github.sha }}
+        run: |
+          test -s release/rune-toolbox-windows-amd64.exe.sig
+          cd release && sha256sum --check SHA256SUMS && cd ..
+          gh release create "v$VERSION" release/* --target "$TARGET" --title "Rune Toolbox $VERSION" --generate-notes

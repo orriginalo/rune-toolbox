@@ -30,7 +30,7 @@ test('catalog refresh and HUD toggles retain iframe; entry or role changes reloa
   const imports = {
     vue: new URL('../frontend/node_modules/vue/index.mjs', import.meta.url).href,
     '@wailsio/runtime': dataModule('export const Events={On(){return()=>{}}}'),
-    '../../bindings/changeme': dataModule('export const OverlayService=globalThis.__widgetFrameFixture.service'),
+    '../../bindings/changeme': dataModule('export const OverlayService=globalThis.__widgetFrameFixture.service;export const UpdateService={RegisterFrame:async()=>{},AckFrame:async()=>{}}'),
     '../components/ModalDialog.vue': dataModule('export default {render(){return null}}'),
   };
   const javascript = ts.transpileModule(compiled, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText

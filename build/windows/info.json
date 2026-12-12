@@ -1,15 +1,15 @@
 {
 	"fixed": {
-		"file_version": "0.20.1"
+		"file_version": "0.21.0"
 	},
 	"info": {
 		"0409": {
-			"ProductVersion": "0.20.1",
-			"CompanyName": "My Company",
-			"FileDescription": "A rune-toolbox application",
-			"LegalCopyright": "© 2026, My Company",
-			"ProductName": "My Product",
-			"Comments": "This is a comment"
+			"ProductVersion": "0.21.0",
+			"CompanyName": "runedeluxe",
+			"FileDescription": "Rune Toolbox",
+			"LegalCopyright": "© 2026, runedeluxe",
+			"ProductName": "Rune Toolbox",
+			"Comments": "Personal module toolbox"
 		}
 	}
 }

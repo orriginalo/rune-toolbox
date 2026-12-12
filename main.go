@@ -11,6 +11,7 @@ import (
 	"changeme/internal/modules"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/updater"
 )
 
 //go:embed all:frontend/dist
@@ -21,6 +22,11 @@ func init() {
 }
 
 func main() {
+	updater.HandleHelperMode()
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Println(appVersion())
+		return
+	}
 	layout, err := storage.Open()
 	if err != nil {
 		log.Fatal(err)
@@ -66,6 +72,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	updates := newUpdateService(layout.Module("rune-toolbox"))
+	updates.core = manager.core
+	updates.notices = notifier
 	instanceKey := sha256.Sum256([]byte(layout.Root))
 	app := application.New(application.Options{
 		SingleInstance: &application.SingleInstanceOptions{UniqueID: fmt.Sprintf("io.runedeluxe.toolbox.h%x", instanceKey[:12]), OnSecondInstanceLaunch: func(application.SecondInstanceData) {
@@ -78,10 +87,11 @@ func main() {
 		Windows:     application.WindowsOptions{WndProcInterceptor: manager.interceptShellDrop},
 		Name:        "Rune Toolbox",
 		Description: "Personal module toolbox",
-		Services:    []application.Service{application.NewService(manager), application.NewService(notifier), application.NewService(overlay)},
+		Services:    []application.Service{application.NewService(manager), application.NewService(notifier), application.NewService(overlay), application.NewService(updates)},
 		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 	})
 	manager.app = app
+	updates.app = app
 	overlay.app = app
 	notifier.app = app
 	manager.notices = notifier

@@ -1,6 +1,6 @@
 # MODULE_SPEC.md — Architecture & Module Contract
 
-Current contract: **Rune Toolbox 0.20.1**, checked against the core on **2026-12-12**. This document describes implemented features. Older version labels indicate when a feature appeared; they do not override the current paths and behavior below.
+Current contract: **Rune Toolbox 0.21.0**, checked against the core on **2026-12-12**. This document describes implemented features. Older version labels indicate when a feature appeared; they do not override the current paths and behavior below.
 
 ## Delivery requirements for module authors and AI agents
 
@@ -36,6 +36,7 @@ For a pure HTML widget, the ZIP needs no executable or build recipe. For a servi
 | Area | Available behavior |
 |---|---|
 | Install/update | One ZIP via sidebar drop or Settings → Установить модуль → Локальный архив; alternatively HTTPS GitHub repository + module.build.json. Manifest validation, progress/cancellation, runtime swap/rollback, separate persistent data |
+| Host updates | Public GitHub stable releases; automatic check/download, Ed25519-verified EXE and explicit restart after widget save hooks. Host updates preserve installed modules/data; module ZIP updates remain separate |
 | Module metadata | utility/service/hybrid/widget, optional short_name for the one-line sidebar, Lucide icon, banner, declared actions and confirmations |
 | Settings | Categories; text/password/number/toggle/select/path/list; select pills, numeric sliders, native path picker, Save/Reset and independent service autostart preference |
 | Interfaces | Local HTTP(S) URL (including configured port) or host-served static HTML. Focus mode expands Interface/Widget without reloading its iframe |

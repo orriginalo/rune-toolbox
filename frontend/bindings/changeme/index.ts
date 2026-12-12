@@ -4,13 +4,17 @@
 import * as ModuleManager from "./modulemanager.js";
 import * as NotificationCenter from "./notificationcenter.js";
 import * as OverlayService from "./overlayservice.js";
+import * as UpdateService from "./updateservice.js";
 export {
     ModuleManager,
     NotificationCenter,
-    OverlayService
+    OverlayService,
+    UpdateService
 };
 
 export type {
     InstallSnapshot,
-    OverlaySnapshot
+    OverlaySnapshot,
+    UpdatePreferences,
+    UpdateSnapshot
 } from "./models.js";

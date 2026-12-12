@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { Events } from "@wailsio/runtime";
-import { OverlayService } from "../../bindings/changeme";
+import { OverlayService, UpdateService } from "../../bindings/changeme";
 import type { ModuleManifest } from "../modules/types";
 import ModalDialog from "../components/ModalDialog.vue";
 const props = defineProps<{
@@ -17,6 +17,16 @@ const emit = defineEmits<{
   fxDone: [eventId: number];
   fxError: [message: string];
 }>();
+const updateFrameId = crypto.randomUUID();
+watch(() => props.fx, value => {
+  void UpdateService.RegisterFrame(updateFrameId, !value).catch(() => {});
+}, {immediate:true});
+const offUpdate = Events.On("update:prepare", async ({data}) => {
+  if (props.fx) return;
+  let message = '';
+  try { await prepareHide(); } catch(error) { message = String(error); }
+  await UpdateService.AckFrame(data.operation, updateFrameId, message).catch(() => {});
+});
 const frame = useTemplateRef<HTMLIFrameElement>("frame");
 const source = ref(""),
   error = ref("");
@@ -242,6 +252,8 @@ watch(
 );
 watch(() => [props.visible, props.pinned, props.interactive], init);
 onScopeDispose(() => {
+  offUpdate();
+  void UpdateService.RegisterFrame(updateFrameId, false).catch(() => {});
   generation++;
   window.removeEventListener("message", message);
   off();

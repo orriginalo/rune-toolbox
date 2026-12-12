@@ -29,3 +29,22 @@ export interface OverlaySnapshot {
     "visible": boolean;
     "widgets": { [_ in string]?: overlay$0.Widget } | null;
 }
+
+export interface UpdatePreferences {
+    "autoCheck": boolean;
+    "autoDownload": boolean;
+}
+
+export interface UpdateSnapshot {
+    "revision": number;
+    "preferences": UpdatePreferences;
+    "current": string;
+    "latest": string;
+    "phase": string;
+    "error": string;
+    "lastChecked": string;
+    "written": number;
+    "total": number;
+    "busy": boolean;
+    "development": boolean;
+}

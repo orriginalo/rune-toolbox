@@ -1,19 +1,72 @@
 # MODULE_SPEC.md — Architecture & Module Contract
 
+Current contract: **Rune Toolbox 0.20.1**, checked against the core on **2026-12-12**. This document describes implemented features. Older version labels indicate when a feature appeared; they do not override the current paths and behavior below.
+
+## Delivery requirements for module authors and AI agents
+
+**Unless the user explicitly requests sources or GitHub installation, deliver the finished module as ONE ready-to-import `.zip` file.** Attach/provide that ZIP as the final artifact, not only code blocks, individual files, a project folder or build instructions. The user should be able to drop it on the Toolbox sidebar and install it.
+
+1. Use a stable `manifest.id`; name the archive `<id>-<version>.zip` (for example `rune-example-0.1.0.zip`). For native binaries the default target is Windows x64, unless another platform is requested.
+2. Put exactly one Rune `manifest.json` in the archive. Prefer it at ZIP root. A single enclosing module folder or extra outer release folders are also accepted; Toolbox finds the manifest and removes outer wrappers. The destination directory is determined by `manifest.id`, not by the ZIP filename.
+3. Include **all runtime files** referenced by the manifest: compiled executable, built UI/assets, `overlay.entry`, `overlay.fx`, banner and runtime resources, as applicable. Preserve their relative paths.
+4. **ZIP installation extracts and validates; it does not compile Go/TypeScript/Vue, run npm install, execute module.build.json or install SDKs.** Build before packaging. A Go-only source archive or raw Vue/TypeScript frontend is not a ready module. For Python, include runtime `.py` files, `pyproject.toml` and `uv.lock`; `command: "uv"` / `default_args: ["run", "main.py"]` may perform uv's normal environment synchronization on launch. Tell the user if uv or another external runtime is required.
+5. Exclude credentials, live `config.json`, `.toolbox.json`, `.data/`, `.git/`, local virtual environments, caches and development-only dependencies. Put initial settings in `settings_schema[].default`. Bundle application dependencies/build assets needed at runtime; do not assume the user's source checkout exists.
+6. Do not pack several modules into one ZIP, even if they belong to the same project. Do not substitute RAR, 7z, TAR or a ZIP that merely contains another ZIP. If a runnable package cannot be built, clearly label the result as source-only rather than claiming it is installable.
+7. Check the final ZIP contents, manifest paths and target architecture. Report its filename, module ID/version and any runtime prerequisites. Updating an installed module uses the same ID and a new version; private settings/data are preserved.
+
+Canonical ready-to-import package (a module may omit unused entries):
+
+```text
+rune-example-0.1.0.zip
+  manifest.json
+  rune-example.exe           # built native backend, if used
+  banner.png                 # optional
+  ui/index.html              # optional static Interface
+  ui/assets/...
+  overlay/index.html         # optional compact widget
+  overlay/fx.html            # optional full-screen, noninteractive effects
+  overlay/style.css
+  overlay/app.js
+```
+
+For a pure HTML widget, the ZIP needs no executable or build recipe. For a service/hybrid, include its runnable backend. `module.build.json` describes the **alternative GitHub source-installation** route; it is not a substitute for runtime files in a ZIP. Full import rules and limits are in section 11.
+
+## Current core capabilities
+
+| Area | Available behavior |
+|---|---|
+| Install/update | One ZIP via sidebar drop or Settings → Установить модуль → Локальный архив; alternatively HTTPS GitHub repository + module.build.json. Manifest validation, progress/cancellation, runtime swap/rollback, separate persistent data |
+| Module metadata | utility/service/hybrid/widget, optional short_name for the one-line sidebar, Lucide icon, banner, declared actions and confirmations |
+| Settings | Categories; text/password/number/toggle/select/path/list; select pills, numeric sliders, native path picker, Save/Reset and independent service autostart preference |
+| Interfaces | Local HTTP(S) URL (including configured port) or host-served static HTML. Focus mode expands Interface/Widget without reloading its iframe |
+| Processes/IPC | Managed services and actions, config/data/payload environment, hidden Windows child processes, streamed stdout/stderr, progress/status/notify/fx messages |
+| Overlay/HUD | One full-monitor transparent window, configurable Ctrl+Shift+R shortcut, normal interaction or Arrangement, drag/resize to monitor edges, pin/opacity/visibility persistence, passive click-through, separate FX frames |
+| Widget SDK | Durable settings, scoped text-file operations, own declared actions, core alarms, notifications, emitFx/onFx/fxDone, hub/overlay/hud context and hidden-widget pause/flush hooks |
+| Notifications | Upserts by module/id, up to4 cards, operation progress, expiry, sound/volume, mute/DND and silent events; passive display without taking focus |
+| Shared data/export | LOCALAPPDATA/runedeluxe with separate programs/data/cache, authenticated coordinated data snapshot for recovery. Settings → Разработка модулей → Скопировать файл copies this bundled contract as an actual file on Windows |
+
+The host/module boundary matters: module HTML does not gain arbitrary host bindings, cross-module management, unrestricted filesystem access or new native windows. Use the supported SDK or the module's own backend. Core services remain Go/Wails-owned; module logic stays inside the module.
+
 ## 1. Overview
-The Hub discovers and manages independent modules located in the `./modules/` directory next to the Hub executable (or in `%APPDATA%/MyToolbox/modules/`).
+The Hub discovers installed modules in `%LOCALAPPDATA%/runedeluxe/programs/modules/<id>/manifest.json`, in both dev and production. `RUNE_HOME` overrides the runedeluxe root. A legacy sibling `modules/` directory is only an initial bootstrap source for missing installations; editing a source repository does not update installed code.
 Modules are completely decoupled from the Hub's codebase and can be written in any language (Go, Python via `uv`, PowerShell, compiled `.exe`, etc.).
 
 ## 2. Directory Structure
-Each module lives in its own folder:
+Runtime code and persistent data live in separate folders. Never store user data alongside an installed executable:
 
 ```text
-modules/
-└── <module-id>/
-    ├── manifest.json    # Required: metadata, run command, actions, settings schema
-    ├── config.json      # Auto-managed by Hub: user's saved settings values
-    ├── banner.png       # Optional: header artwork (recommended 800x160)
-    └── <executable>     # Module binary or script (e.g., module.exe, main.py)
+%LOCALAPPDATA%/runedeluxe/
+  programs/rune-toolbox/rune-toolbox.exe
+  programs/modules/<id>/
+    manifest.json        # installed metadata and runtime contract
+    banner.png           # optional, 5:1 panoramic artwork
+    <executable/assets>  # built backend, UI, overlay/FX and runtime resources
+  data/<id>/
+    config.json          # Hub-managed settings, not part of a distribution ZIP
+    .toolbox.json        # user autostart override
+    .data/               # module-owned durable data; overlay.json for SDK settings
+  data/rune-toolbox/     # HUD layout, notification preferences, module ordering
+  cache/                # source builds, staging and shared contract attachments
 ```
 
 ## 3. `manifest.json` Schema
@@ -94,16 +147,17 @@ Optional `short_name` (Toolbox 0.19.0+) provides a compact label for the main si
   - `"service"`: Long-running background daemon (shows Start/Stop toggle in header).
   - `"utility"`: Short-lived CLI tasks triggered via `actions` buttons.
   - `"hybrid"`: Runs in background AND exposes manual `actions`.
-- **`autostart`**: Default startup preference for `service` / `hybrid`. The module Settings tab always includes a **Запуск → Автозапуск модуля** switch, even with an empty `settings_schema`. It applies when Toolbox starts, not when Windows starts. The user choice is saved immediately to a private `modules/<id>/.toolbox.json` (`{"autostart": true}`), overriding the manifest default; it does not start/stop the current process or restart it. Add `.toolbox.json` to the module's `.gitignore`. Utilities have no autostart switch. The host API is `SetAutostart(moduleID, enabled)`; snapshots expose the effective value in `manifest.autostart`.
+  - `"widget"`: Static `overlay.entry` and/or `overlay.fx`, no executable, actions or autostart. FX-only modules do not create an empty Widget tab or layout rectangle.
+- **`autostart`**: Default startup preference for `service` / `hybrid`. The module Settings tab always includes a **Запуск → Автозапуск модуля** switch, even with an empty `settings_schema`. It applies when Toolbox starts, not when Windows starts. The user choice is saved immediately to `data/<id>/.toolbox.json` (`{"autostart": true}`), overriding the manifest default; it does not start/stop the current process or restart it. Do not distribute that private override. Utilities/widgets have no autostart switch. The host API is `SetAutostart(moduleID, enabled)`; snapshots expose the effective value in `manifest.autostart`.
 - **`icon`**: Any valid Lucide icon name in kebab-case (e.g., `bot`, `hard-drive`, `layout-grid`).
-- **`command`**: Executable path relative to module folder (e.g., `./bot.exe`) or system binary (e.g., `uv`). May be omitted/empty only for a `utility` with static UI, no actions and `autostart: false`; a purely static module needs no executable.
+- **`command`**: Executable path relative to the runtime module directory (e.g., `./bot.exe`) or installed system tool (e.g., `uv`). No shell expansion: use `default_args` and action `args` arrays. May be omitted for `widget`, or a UI-only `utility` with static ui/overlay.entry/overlay.fx, no actions and autostart:false. Otherwise required.
 - **`ui`** *(Level 3)*: Optional custom interface. Omit or set `null` to hide the Interface tab. Two forms are supported:
   - **URL (unchanged):** `"ui": "http://localhost:8000"`. Only absolute HTTP(S) URLs with `localhost` or a loopback IP are accepted; URL credentials are forbidden. The module serves its own UI. For `service` / `hybrid`, enable the service first; the Hub probes readiness before loading the iframe.
   - **Static (Toolbox 0.5.0+):** `"ui": { "type": "static", "entry": "ui/index.html" }`. The Hub serves HTML and its assets itself; no module web server is required. Static UI is available even when the module's service is stopped.
   - Bare filesystem strings, absolute paths and `file://` URLs remain unsupported. Use the explicit static descriptor for files.
   - Both forms render in the Interface iframe. After load, the Hub sends `{ type: "rune:theme", variables: { ... } }` through `postMessage` with `--color-*` and `--font-*` CSS variables. Check `event.source === window.parent` before applying variables; use CSS fallbacks for standalone rendering.
-- **Supported `settings_schema` types**:
 - **Configurable URL port:** `"ui": { "type": "url", "url": "http://localhost:8000", "port_setting": "port" }`. The host replaces the URL port with the integer value of the named setting (1–65535) when opening/probing the interface. Declare that setting in `settings_schema` as a number with matching bounds and step 1. The module reads the same port from `TOOLBOX_CONFIG`.
+- **Supported `settings_schema` types**:
   - `text`, `password`, `number`, `toggle`, `select` (requires `options`), `path` (`mode`: `"file"` | `"dir"` — triggers native OS picker), `list` (array of strings).
 
 ### Static interface packaging
@@ -111,7 +165,6 @@ Optional `short_name` (Toolbox 0.19.0+) provides a compact label for the main si
 ```text
 modules/my-notes/
 ├── manifest.json
-├── config.json         # Private; never place it under ui/
 └── ui/                 # Dedicated public directory
     ├── index.html
     ├── style.css
@@ -181,12 +234,14 @@ Each entry in `settings_schema` may include an optional `category` string. The H
 Categories affect presentation only. Setting keys remain globally unique, values stay in one flat `config.json`, and Save/Reset apply to the entire form. Older manifests without categories remain valid. Supported since Rune Toolbox 0.4.0.
 
 ## 4. Configuration Passing (`config.json`)
-1. When the user clicks **Save Settings**, the Hub writes a flat JSON object (`key: value`) to `modules/<id>/config.json`.
+1. When the user clicks **Save Settings**, the Hub writes a flat JSON object (`key: value`) to `%LOCALAPPDATA%/runedeluxe/data/<id>/config.json`. Missing config uses schema defaults; the host creates private directories automatically.
 2. **Never pass secrets as CLI flags.** Whenever the Hub executes a module (either as a service or via an action), it injects the environment variable:
    - `TOOLBOX_CONFIG=<absolute_path_to_config.json>`
    - `TOOLBOX_MODULE_DIR=<absolute_path_to_module_folder>`
+   - `TOOLBOX_DATA_DIR=<absolute_path_to_shared_data/id>` — put databases, notes, session state and other persistent files here, typically under `.data/`.
+   - `TOOLBOX_PAYLOAD=<JSON>` — supplied for SDK runAction payloads (max8 KiB); do not assume it exists for ordinary action buttons.
 3. The Hub also sets the process working directory (`cwd`) to the module's folder.
-4. If a running `service` module's settings are updated, the Hub gracefully stops and restarts the process.
+4. Saving settings restarts a currently managed running service/hybrid. Saving is refused while the module has an active action. Autostart is a separate immediate preference; other form edits require Save.
 
 ## 5. IPC Protocol (Stdout JSON-Lines)
 Modules communicate progress, status badges, and structured logs back to the Hub by printing single-line JSON prefixed with `@@HUB:` to `stdout`. All other lines printed to `stdout`/`stderr` are treated as standard raw console logs.
@@ -205,9 +260,14 @@ Modules communicate progress, status badges, and structured logs back to the Hub
   ```text
   @@HUB:{"type":"notify","level":"info","title":"Backup Complete","body":"14 files synced"}
   ```
+- **Full-screen FX:**
+  ```text
+  @@HUB:{"type":"fx","payload":{"effect":"wisdom","phase":"warning","seconds":30}}
+  ```
+  Requires `overlay.fx`. The payload routes to that module's onFx subscription, including when its widget is hidden/absent. See section 13. Use progress/notify `id` for updates to one notification; options and limits are in section 12. Valid structured messages do not pollute raw console logs. Print protocol messages to stdout and flush; stderr remains raw error logging.
 
 ## 6. Lifecycle & Process Management (Hub Core Responsibilities)
-- **Discovery:** Scan `modules/*/manifest.json` on startup and on manual reload.
+- **Discovery:** Scan `programs/modules/*/manifest.json` on startup and on manual reload; folder name must match manifest.id. Source checkouts are not the live installation.
 - **Process isolation:** On Windows, spawn child processes with `CREATE_NO_WINDOW` flag so no black console windows flash on screen.
 - **Clean shutdown:** When the Hub exits completely (from Tray -> Quit), terminate all spawned child processes (and their process trees).
 - **Tray behavior:** Closing the main window hides it to the System Tray; clicking the tray icon restores it.
@@ -257,7 +317,7 @@ The host injects base dark CSS, bundled IBM Plex Sans / JetBrains Mono fonts and
 
 ```js
 const api = window.RuneOverlay;
-const context = await api.ready; // {mode: 'overlay'|'workspace', visible, interactive, pinned, variables}
+const context = await api.ready; // {mode: 'hub'|'overlay'|'hud', surface: 'hub'|'overlay', visible, interactive, pinned, paused, variables}
 const draft = await api.getSetting('draft');
 await api.setSetting('draft', {text: 'Remember this', updated: Date.now()});
 const off = api.onMessage(event => console.log(event));
@@ -272,11 +332,15 @@ RPC methods return Promises; errors reject. `onMessage`, `onBeforeHide` and `onF
 | `fxDone(eventId?)` | Completes the current FX batch, unloading an on-demand frame. Defaults to latest received eventId. Older completions cannot discard newer events. Persistent frames remain mounted |
 | `runAction(actionId, payload?)` | Runs a declared action of this module; payload is JSON (max 8 KiB), passed as `TOOLBOX_PAYLOAD` environment variable. Existing config/module-dir env and process lifecycle apply. Host confirms danger/confirm actions |
 | `getSetting(key)` | Reads schema-backed config first, otherwise durable widget data; missing key returns null |
-| `setSetting(key, value)` | Schema keys use SaveConfig validation and restart rules. Other keys persist in `<module>/.data/overlay.json`. Keys: letters/digits/underscore/dot/hyphen, start with letter/digit, max100 chars. JSON value max1 MiB. Path settings must be changed in Toolbox settings, not through this bridge |
-| `saveTextFile(dirPath, filename, content)` | Writes UTF-8 `.md`/`.txt`, max1 MiB, into a directory already approved by a `path`/`dir` setting of this module. Absolute directory, `%USERPROFILE%`/environment expansion supported. No path separators, traversal or overwrite; collisions receive suffixes. Resolves to the saved absolute path |
+| `setSetting(key, value)` | Schema keys use SaveConfig validation and restart rules. Other keys persist in `data/<id>/.data/overlay.json`. Keys: letters/digits/underscore/dot/hyphen, start with letter/digit, max100 chars. JSON value max1 MiB. Path settings must be changed in Toolbox settings, not through this bridge |
+| `saveTextFile(dirPath, filename, content, options?)` | Writes UTF-8 `.md`/`.txt`, max1 MiB, inside a directory approved by a path/dir setting. Environment expansion includes `%TOOLBOX_DATA_DIR%`. No traversal/path separators. Default creates a suffixed filename on collision; `{overwrite:true, expectedUpdatedAt?}` enables editing/conflict checks (section 9). Resolves to the saved absolute path |
+| `listTextFiles()` | Lists immediate .md/.txt files in approved notes_dir as filename/updatedAt/preview records |
+| `readTextFile(filename)` | Reads a scoped note as filename/updatedAt/content; max1 MiB |
+| `deleteTextFile(filename, options?)` | Deletes a scoped note; optional expectedUpdatedAt rejects stale writes/deletes |
 | `notify(title, message, key?, options?)` | Rune notification on the passive HUD. Title max256 bytes, body max4096. Optional nonempty key deduplicates delivery across surfaces/restarts (last128 remembered). options supports id, level, silent, sound and progress. Resolves to whether delivered |
 | `scheduleNotification(key, deadline, title, message)` | Optional core-backed alarm for UI timers, survives hidden webviews/restart. Deadline is Unix milliseconds, at most7 days ahead. Replaces same module/key alarm |
 | `cancelNotification(key)` | Cancels the module/key alarm |
+| `onBeforeHide(callback)` | Registers an async flush hook; returns unsubscribe. Explicit widget hide/Hide all waits for hooks and pending RPCs (20s host timeout). Failed flush retains the widget |
 | `onMessage(callback)` | Receives context updates, module events and notification events for this module |
 
 Event shapes:
@@ -285,7 +349,7 @@ Event shapes:
 {type: 'context', mode: 'overlay', visible: true, interactive: true, pinned: false}
 {type: 'module', moduleID: 'rune-notes', kind: 'overlay', data: {key: 'draft', value: {text: '...', updated: 123}}}
 {type: 'module', moduleID: 'example', kind: 'state', state: {/* ordinary module state */}}
-{type: 'notification', moduleId: 'rune-timer', key: '...', title: 'Таймер', message: 'Время вышло', soundMode: 'overlay'}
+{type: 'notification', moduleId: 'rune-timer', key: '...', title: 'Таймер', message: 'Время вышло', soundMode: 'native'}
 ```
 
 The bridge uses source/origin-checked postMessage to the host frame. The host supplies the module ID from the selected manifest, not from widget requests. Storage is durable on disk; browser localStorage is tied to a temporary origin and must not be used as the sole durable store. These are trusted installed modules, not an OS security sandbox. Ordinary static `ui` keeps its existing theme-only API; this bridge is injected only into overlay entry/fx files.
@@ -295,10 +359,10 @@ The bridge uses source/origin-checked postMessage to the host frame. The host su
 The core owns exactly one frameless, transparent, always-on-top HUD window, hidden on the taskbar. It is pre-created hidden, sized to full monitor bounds in DIP (including the taskbar area), and moved to the foreground application's monitor when entering editing. Cursor/primary monitor are fallbacks. Widget coordinates are CSS/DIP pixels relative to this monitor, not desktop coordinates. Layout is shared between monitors and clamped to fit on a smaller display.
 
 - **Interactive:** Ctrl + Shift + R or Open Overlay enters editing, removes WS_EX_TRANSPARENT/WS_EX_NOACTIVATE, focuses the canvas, shows a 45% black scrim, toolbar and all widgets with visible=true. Widgets can be dragged/resized in Vue; host controls provide pin, opacity and hide.
-- **HUD:** Esc, repeated shortcut or toolbar close exits editing. Remove the scrim/toolbar/outlines/host controls and hide all non-pinned widgets. Leave only visible && pinned content. Apply WS_EX_TRANSPARENT | WS_EX_LAYERED plus WS_EX_NOACTIVATE to the single window, so mouse input reaches the application below; restore previous focus when appropriate. Native opacity stays 100%; per-widget opacity is CSS. If no visible pins remain, Hide the window.
+- **HUD:** Esc, repeated shortcut or toolbar close exits editing. Remove the scrim/toolbar/outlines/host controls and hide all non-pinned widgets. Leave visible && pinned content, active FX and notifications. Apply WS_EX_TRANSPARENT | WS_EX_LAYERED plus WS_EX_NOACTIVATE to the single window, so mouse input reaches the application below; restore previous focus when appropriate. Native opacity stays 100%; per-widget opacity is CSS. Hide the window only when no visible pins, FX or notification surfaces remain.
 - **Widgets menu:** toggles visible without forgetting pinned/layout. Hide all clears visible and pinned for every widget. Reset layout restores factory coordinates and manifest dimensions while keeping visible/pinned/opacity. Changing pin status does not launch/stop a module service.
 
-Window preferences use schemaVersion=2 in %APPDATA%/RuneToolbox/overlay_state.json:
+Window preferences use schemaVersion=2 in `%LOCALAPPDATA%/runedeluxe/data/rune-toolbox/overlay_state.json` (or the equivalent RUNE_HOME path):
 
 ```json
 {
@@ -363,7 +427,7 @@ Saved/deleted files emit a module:event of kind overlay with data {key:'text-fil
 
 ### Rune Notes 0.2.0
 
-One overlay/index.html is used in the existing Widget tab, interactive overlay and passive HUD. Hub uses list/search + editor columns; overlay uses a compact select/new row + focused editor; HUD hides all selectors/buttons/toolbars and displays filename heading and plain text through CSS.
+First-party Rune Notes uses one overlay/index.html in the Widget tab, interactive overlay and passive HUD. Hub uses list/search + editor columns; overlay uses a compact select/new row + focused editor; HUD hides all selectors/buttons/toolbars and displays filename heading and plain text through CSS. This is a Notes presentation example, not a mandatory layout for other modules.
 
 The directory is the source of truth; .md and .txt are editable, new notes use .md. Save after 400 ms inactivity, on blur, Ctrl+Enter and when leaving interactive mode. Serial writes keep subsequent typing dirty until persisted. Selection changes flush the old note first. A failed save keeps the editor and recovery text, and a timestamp conflict offers Save copy. Delete is permanent and requires inline confirmation.
 
@@ -427,6 +491,33 @@ Program inventory includes visible Windows uninstall-registry entries and, where
 
 ### One module per ZIP
 
+Minimal complete widget manifest for `rune-example-0.1.0.zip` (include `overlay/index.html` and any relative assets beside it):
+
+```json
+{
+  "id": "rune-example",
+  "name": "Rune Example",
+  "short_name": "Пример",
+  "description": "A compact widget for Rune Toolbox",
+  "version": "0.1.0",
+  "type": "widget",
+  "icon": "notebook-pen",
+  "autostart": false,
+  "ui": null,
+  "overlay": {
+    "entry": "overlay/index.html",
+    "width": 340,
+    "height": 220,
+    "pinnable": true,
+    "transparent": true
+  },
+  "actions": [],
+  "settings_schema": []
+}
+```
+
+This widget needs neither a backend executable nor `module.build.json`. For FX, add `overlay.fx` and include that file too. For a service, use service/hybrid and supply its executable/runtime command instead of reusing this widget type.
+
 A ready-to-run ZIP contains exactly one valid Rune manifest.json. Any number of outer folders is allowed (up to 32 path components). Toolbox locates the manifest by its module id/name/type, selects its parent directory as the module root, and ignores files outside that directory. The archive filename and outer directory names do not determine the installation folder.
 
 Example package:
@@ -450,9 +541,9 @@ Result:
   config.json                  # created when settings are saved or a process starts
 ```
 
-Use Settings → Установка модулей → Установить модуль → Локальный архив, or drop one ZIP on the installation area. The same button offers Удалённый репозиторий for the GitHub preview/build flow. Native file drops are enabled only for the main window's marked import target. Other locations and the HUD do not import files. ZIP is supported; RAR/7z/TAR are not handled by this importer. Multiple module manifests produce an explicit ambiguity error instead of guessing which module to install. Non-module web manifests are not candidates.
+Use Settings → Установка модулей → Установить модуль → Локальный архив, or drop one ZIP anywhere on the **left module sidebar** (its drop hint appears during file drag) or the installation area. The same button offers Удалённый репозиторий for the GitHub preview/build flow. Only these marked targets in the main window accept drops; other regions and the HUD do not import files. ZIP is supported; RAR/7z/TAR are not handled by this importer. Multiple module manifests produce an explicit ambiguity error instead of guessing which module to install. Non-module web manifests are not candidates.
 
-A ZIP is a runtime package, not an instruction to run a build. Include any relative executable declared by command, built frontend assets, static ui entry and overlay entry. Static HTML/widget packages need no executable or module.build.json. Python modules may include their runtime source, lockfile and built frontend and use the uv command. For Go sources without an executable, use GitHub + module.build.json or build before packaging; ZIP import never executes build steps. Normal service/autostart behavior is then controlled by the manifest and existing user preference.
+A ZIP is a runtime package, not an instruction to run a build. Include any relative executable declared by command, built frontend assets, static ui entry, overlay.entry and overlay.fx. Static HTML/widget packages need no executable or module.build.json. Python modules may include their runtime source, pyproject.toml, lockfile and built frontend and use uv. For Go sources without an executable, use GitHub + module.build.json or build before packaging; ZIP import never executes build steps. Normal service/autostart behavior is controlled by the manifest and existing user preference. ZIP is the default final deliverable when an AI builds a module for the user; GitHub source installation is an explicit alternative.
 
 Root config.json, .toolbox.json, .data and .git from the package are not imported. Settings defaults belong in settings_schema; private files are not distribution artifacts. Existing personal data remains in data/<id> when updating runtime code. Source repositories outside the installation directory remain untouched.
 
@@ -460,7 +551,7 @@ Root config.json, .toolbox.json, .data and .git from the package are not importe
 
 ZIP names may use forward or back slashes. Absolute paths, traversal, Windows device names/ADS, symlinks, special files and duplicate case-insensitive file paths are rejected. Limits: 50,000 ZIP entries, 2 GiB archive/file size, 4 GiB total uncompressed bytes. ZIP headers are checked before extraction; CRC, declared size and cancellation are checked while streaming files into an empty staging directory. A corrupt, ambiguous, cancelled or incomplete package does not replace the active module.
 
-The shared installer validates the manifest and declared local executable/ui/overlay entry before activation, then uses the same service stop, atomic directory swap, rescan, restart and runtime rollback behavior as GitHub installation. Previously installed runtime code is retained under .previous-*; module data is separate. Git checkouts inside the runtime directory are protected from replacement.
+The shared installer validates the manifest and declared local executable/static UI/widget/FX entries before activation, then uses the same service stop, atomic directory swap, rescan, restart and runtime rollback behavior as GitHub installation. Previously installed runtime code is retained under .previous-*; module data is separate. Git checkouts inside the runtime directory are protected from replacement. A running action blocks installation; stopping/restarting the affected service belongs to the host.
 
 ModuleManager.ImportModuleArchive(path) starts the asynchronous import; GetModuleInstall returns operation_id/busy/phase/log/error/plan, and CancelModuleInstall cancels extraction. operation_id distinguishes repeated fast installations, so frontend completion triggers a catalog reload even when successive phases are both Установлен. The original source-prepare/build API remains supported.
 
@@ -494,7 +585,7 @@ Widget content may touch all four monitor edges and fill the complete overlay vi
 
 ### Widget lifetime and pause (Toolbox 0.16.0)
 
-Disabled widgets (visible=false in overlay_state.json) are unmounted, including their iframe. Closing interactive overlay retains enabled non-pinned iframes but hides them and sets context.paused=true. Pinned visible widgets keep running in HUD. Reopening retains the same iframe and sets paused=false. Hub presentation is not paused by overlay visibility.
+Disabled widgets (visible=false in overlay_state.json) are unmounted, including their iframe. Closing interactive overlay retains enabled non-pinned iframes but hides them and sets context.paused=true. Pinned visible widgets keep running in HUD. Reopening retains the same iframe and sets paused=false. Catalog refresh with unchanged module ID/HTML entry does not reload the iframe or erase its local state (0.18.2). Hub presentation is not paused by overlay visibility. Durable state must still be stored through the backend/SDK because explicit disable, updates and host exit unload frames.
 
 The injected bridge suspends window.setTimeout, setInterval and requestAnimationFrame while paused, retaining pending delays and resuming without replaying missed ticks. CSS animations and already running Web Animations are paused. Backend services, wall-clock deadlines and core alarms continue. RPC replies and their native 15s deadlines are not suspended, so pending writes can finish. Hidden frames receive no logs/notification audio; at most 64 latest non-log module updates are coalesced and replayed after the resume context. This is UI scheduling suspension, not a complete JavaScript engine freeze: in-flight requests, Promise callbacks, workers and external sockets need module cooperation. Modules may inspect context.paused / context events to stop such work.
 

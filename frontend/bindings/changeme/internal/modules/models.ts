@@ -48,6 +48,7 @@ export interface Manifest {
     "overlay"?: Overlay | null;
     "id": string;
     "name": string;
+    "short_name"?: string;
     "description": string;
     "version": string;
     "icon": string;

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"strings"
+	"unicode/utf8"
 )
 
 type Action struct {
@@ -44,6 +46,7 @@ type Manifest struct {
 	Overlay        *Overlay  `json:"overlay,omitempty"`
 	ID             string    `json:"id"`
 	Name           string    `json:"name"`
+	ShortName      string    `json:"short_name,omitempty"`
 	Description    string    `json:"description"`
 	Version        string    `json:"version"`
 	Icon           string    `json:"icon"`
@@ -115,6 +118,10 @@ func validateManifest(m *Manifest) error {
 	if !validID.MatchString(m.ID) || m.Name == "" {
 		return fmt.Errorf("manifest requires a valid id and name")
 	}
+	if strings.ContainsAny(m.ShortName, "\r\n\t") || utf8.RuneCountInString(m.ShortName) > 64 {
+		return fmt.Errorf("short_name must be a single line of up to 64 characters")
+	}
+	m.ShortName = strings.TrimSpace(m.ShortName)
 	if m.Type != "utility" && m.Type != "service" && m.Type != "hybrid" && m.Type != "widget" {
 		return fmt.Errorf("unknown module type %q", m.Type)
 	}

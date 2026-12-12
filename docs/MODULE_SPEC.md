@@ -18,10 +18,13 @@ modules/
 
 ## 3. `manifest.json` Schema
 
+Optional `short_name` (Toolbox 0.19.0+) provides a compact label for the main sidebar only. Omit it to use `name`. It is trimmed, must be one line of at most64 Unicode characters, and never changes the module ID, full header name, notifications or process identity. Sidebar rows remain single-line with ellipsis; the tooltip and accessible label retain the full name.
+
 ```json
 {
   "id": "backup-manager",
   "name": "System Backup",
+  "short_name": "Бэкапы",
   "description": "Modular backup for Obsidian, game saves, and configs",
   "version": "1.0.0",
   "icon": "hard-drive",

@@ -29,6 +29,7 @@ export interface ModuleAction {
 export interface ModuleManifest {
   id: string
   name: string
+  short_name?: string
   description: string
   version: string
   icon: string

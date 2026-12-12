@@ -96,7 +96,6 @@ onUnmounted(() => {
       <span>ZIP-архив с модулем</span>
     </div>
     <nav class="sidebar-nav" aria-label="Модули">
-      <p class="section-label sidebar-label">Модули</p>
       <div ref="list" class="module-sort-list">
       <button
         v-for="module in orderedModules"
@@ -107,14 +106,20 @@ onUnmounted(() => {
         type="button"
         class="sidebar-item module-item"
         :aria-current="!hubOpen && selectedId === module.id ? 'page' : undefined"
-        :title="!['service', 'hybrid'].includes(module.type) && !states[module.id].progress?.running ? module.name : states[module.id].status.text"
+        :aria-label="module.name"
+        :aria-describedby="['service', 'hybrid'].includes(module.type) || states[module.id].progress?.running ? `module-status-${module.id}` : undefined"
+        :title="[module.name, (['service', 'hybrid'].includes(module.type) || states[module.id].progress?.running) ? states[module.id].status.text : ''].filter(Boolean).join(' · ')"
         @click="$emit('select', module.id)"
       >
         <span class="module-drag-handle" title="Перетащить модуль" @click.stop><GripVertical :size="14" :stroke-width="1.75" aria-hidden="true" /></span>
         <component :is="moduleIcon(module.icon)" :size="16" :stroke-width="1.75" aria-hidden="true" />
-        <span>{{ module.name }}</span>
-        <span v-if="['service', 'hybrid'].includes(module.type) || states[module.id].progress?.running" class="status-dot" :data-state="module.type === 'utility' ? 'warn' : states[module.id].status.state" aria-hidden="true"></span>
-        <span v-if="['service', 'hybrid'].includes(module.type) || states[module.id].progress?.running" class="a11y-only">{{ states[module.id].status.text }}</span>
+        <span class="module-label">{{ module.short_name || module.name }}</span>
+        <span class="module-status">
+          <template v-if="['service', 'hybrid'].includes(module.type) || states[module.id].progress?.running">
+            <span class="status-dot" :data-state="module.type === 'utility' ? 'warn' : states[module.id].status.state" aria-hidden="true"></span>
+            <span :id="`module-status-${module.id}`" class="a11y-only">{{ states[module.id].status.text }}</span>
+          </template>
+        </span>
       </button>
       </div>
       <p v-if="orderError" class="order-error" role="alert">{{ orderError }}</p>
@@ -136,9 +141,13 @@ onUnmounted(() => {
 <style scoped>
 .module-sort-list .module-sort-ghost { opacity: 0.25; }
 .module-sort-list .module-sort-chosen { background: var(--color-accent-subtle); cursor: grabbing; }
-.module-sort-list .module-item { touch-action: pan-y; gap: 8px; }
-.module-drag-handle { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 18px; height: 24px; margin-inline-start: -4px; color: var(--color-text-muted); cursor: grab; touch-action: none; }
-.module-item:hover .module-drag-handle, .module-item:focus-visible .module-drag-handle { color: var(--color-text-secondary); }
+.module-sort-list { display: grid; gap: 2px; }
+.module-sort-list .module-item { display: grid; grid-template-columns: 14px 16px minmax(0, 1fr) 6px; align-items: center; height: 38px; min-height: 38px; gap: 8px; touch-action: pan-y; }
+.module-label { min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 20px; }
+.module-status { display: flex; align-items: center; justify-content: center; inline-size: 6px; }
+.module-drag-handle { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 24px; color: var(--color-text-secondary); cursor: grab; touch-action: none; opacity: 0; transition: opacity 120ms ease; }
+.module-item:hover .module-drag-handle, .module-item:focus-visible .module-drag-handle, .module-sort-chosen .module-drag-handle { opacity: 1; }
+.sidebar-footer .sidebar-item { padding-inline-start: 30px; gap: 8px; }
 .module-drag-handle:active, .module-sort-chosen .module-drag-handle { cursor: grabbing; }
 .order-error { padding: 8px; color: var(--color-status-err); font-size: 12px; overflow-wrap: anywhere; }
 .sidebar { position: relative; }
@@ -148,5 +157,6 @@ onUnmounted(() => {
 .sidebar-drop-hint strong { font-size: 14px; font-weight: 500; line-height: 1.4; }
 .sidebar-drop-hint span { color: var(--color-text-secondary); font-size: 12px; }
 .sidebar.file-drop-target-active .sidebar-drop-hint { background: var(--color-bg-surface); }
-@media (prefers-reduced-motion: reduce) { .sidebar-drop-hint { transition: none; } }
+@media (hover: none) { .module-drag-handle { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sidebar-drop-hint, .module-drag-handle { transition: none; } }
 </style>

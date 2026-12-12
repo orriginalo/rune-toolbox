@@ -56,8 +56,9 @@ Desktop system utility hub inspired by **Microsoft PowerToys**, **Linear**, and 
 - **Titlebar:** 36px high. Rune Toolbox and v0.1.0 appear at the left, with Minimize, Maximize/Restore and Close to Tray controls at the right. Double-clicking the draggable titlebar area also toggles Maximize/Restore; links and buttons are excluded. Maximization keeps the titlebar and Windows taskbar available. The title and remaining free space form the drag region. Window controls use a separate non-draggable region.
 - **Two-Column Layout:**
   1. **Left Sidebar (220px fixed width):**
-     - Scrollable module list starts below the titlebar, with the section label «Модули».
-     - Each item uses a 16px Lucide icon and module name. Active items use bg-accent-subtle and text-text-primary.
+     - Scrollable module list starts below the titlebar without a redundant section label. Navigation padding is 10px vertically / 8px horizontally.
+     - Module rows are 38px high, separated by 2px, with fixed columns: 14px drag handle, 16px Lucide icon, flexible single-line label, 6px status slot; gaps8px. Use optional manifest short_name with name fallback. Ellipsis handles long labels, full name remains in the tooltip and accessible label. Active items use bg-accent-subtle and text-text-primary.
+     - Drag handles reserve their width but appear only on row hover, keyboard focus or active drag, with a 120ms opacity transition. Touch devices show them continuously. Footer controls align with the icon/text columns. Reduced-motion disables the fade.
      - Service and hybrid modules show a 6px status dot, green for running, grey for stopped, red for an error.
      - Utility modules show a yellow dot only while a task is executing. Their idle and completed states omit the dot.
      - Pinned bottom controls are «Обновить модули» with RefreshCw and «Настройки» with the Settings gear.

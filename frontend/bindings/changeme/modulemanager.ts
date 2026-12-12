@@ -26,6 +26,13 @@ export function ClearLogs(moduleID: string): $CancellablePromise<void> {
     return $Call.ByID(1992334277, moduleID);
 }
 
+/**
+ * CopyModuleSpec puts a real, persistent file on the system clipboard.
+ */
+export function CopyModuleSpec(): $CancellablePromise<void> {
+    return $Call.ByID(1462473363);
+}
+
 export function GetModuleInstall(): $CancellablePromise<$models.InstallSnapshot> {
     return $Call.ByID(3363604062);
 }

@@ -4,6 +4,7 @@ import (
 	"changeme/internal/modules"
 	"changeme/internal/notice"
 	state "changeme/internal/overlay"
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"path/filepath"
 	"testing"
 )
@@ -50,6 +51,22 @@ func TestNotificationRoutingAndScope(t *testing.T) {
 	n.handle(e)
 	if len(n.Snapshot().Items) != count {
 		t.Fatal("IPC/process error duplicated")
+	}
+}
+
+func TestNotificationStackClearsTaskbar(t *testing.T) {
+	for _, c := range []struct {
+		bounds, work application.Rect
+		want         int
+	}{
+		{application.Rect{Height: 1080}, application.Rect{Height: 1032}, 64},
+		{application.Rect{Y: -1080, Height: 1080}, application.Rect{Y: -1080, Height: 1008}, 88},
+		{application.Rect{Height: 1440}, application.Rect{Height: 1440}, 64},
+		{application.Rect{Height: 1080}, application.Rect{}, 64},
+	} {
+		if got := notificationBottomInset(&application.Screen{Bounds: c.bounds, WorkArea: c.work}); got != c.want {
+			t.Fatal(got, c.want)
+		}
 	}
 }
 func TestNotificationsKeepOnlyPassiveSurfaceAlive(t *testing.T) {

@@ -28,6 +28,7 @@ const snapshot = ref<Awaited<ReturnType<typeof OverlayService.Snapshot>>>({
   interactive: false,
   visible: false,
   widgets: {},
+  toastBottomInset:64,
 });
 const widgets = computed(() => snapshot.value.widgets ?? {});
 const catalog = computed(() => modules.value.filter((m) => m.overlay));
@@ -225,6 +226,6 @@ onScopeDispose(() => {
         @hide="perform(() => setWidgetVisible(module.id, false))"
       />
     </template>
-    <ToastStack :items="noticeState.items" :interactive="snapshot.interactive" @dismiss="dismissNotice"/>
+    <ToastStack :items="noticeState.items" :interactive="snapshot.interactive" :bottom-inset="snapshot.toastBottomInset" @dismiss="dismissNotice"/>
   </main>
 </template>

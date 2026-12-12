@@ -21,6 +21,7 @@ export interface InstallSnapshot {
 }
 
 export interface OverlaySnapshot {
+    "toastBottomInset": number;
     "hotkey": string;
     "hotkeyError": string;
     "interactive": boolean;

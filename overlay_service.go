@@ -18,29 +18,31 @@ import (
 )
 
 type OverlaySnapshot struct {
-	Hotkey      string                  `json:"hotkey"`
-	HotkeyError string                  `json:"hotkeyError"`
-	Interactive bool                    `json:"interactive"`
-	Visible     bool                    `json:"visible"`
-	Widgets     map[string]state.Widget `json:"widgets"`
+	ToastBottomInset int                     `json:"toastBottomInset"`
+	Hotkey           string                  `json:"hotkey"`
+	HotkeyError      string                  `json:"hotkeyError"`
+	Interactive      bool                    `json:"interactive"`
+	Visible          bool                    `json:"visible"`
+	Widgets          map[string]state.Widget `json:"widgets"`
 }
 
 type OverlayService struct {
-	core          *modules.Manager
-	app           *application.App
-	store         *state.Store
-	main          *application.WebviewWindow
-	notices       *NotificationCenter
-	mu            sync.Mutex
-	windowMu      sync.Mutex
-	timers        map[string]*time.Timer
-	interactive   bool
-	hotkeyError   string
-	registered    string
-	closed        bool
-	ready         bool
-	width, height int
-	returnFocus   uintptr
+	core             *modules.Manager
+	app              *application.App
+	store            *state.Store
+	main             *application.WebviewWindow
+	notices          *NotificationCenter
+	mu               sync.Mutex
+	windowMu         sync.Mutex
+	timers           map[string]*time.Timer
+	interactive      bool
+	hotkeyError      string
+	registered       string
+	closed           bool
+	ready            bool
+	width, height    int
+	toastBottomInset int
+	returnFocus      uintptr
 }
 
 func newOverlayService(core *modules.Manager) (*OverlayService, error) {
@@ -123,14 +125,14 @@ func (o *OverlayService) ServiceShutdown() error {
 }
 func (o *OverlayService) Snapshot() OverlaySnapshot {
 	o.mu.Lock()
-	interactive, err := o.interactive, o.hotkeyError
+	interactive, err, bottom := o.interactive, o.hotkeyError, o.toastBottomInset
 	o.mu.Unlock()
 	saved := o.store.Snapshot()
 	visible := state.WindowVisible(interactive, saved.Widgets)
 	if o.notices != nil && o.notices.hasSurface() {
 		visible = true
 	}
-	return OverlaySnapshot{Hotkey: saved.Hotkey, HotkeyError: err, Interactive: interactive, Visible: visible, Widgets: saved.Widgets}
+	return OverlaySnapshot{Hotkey: saved.Hotkey, HotkeyError: err, Interactive: interactive, Visible: visible, Widgets: saved.Widgets, ToastBottomInset: max(64, bottom)}
 }
 func (o *OverlayService) broadcast() {
 	if o.app != nil {
@@ -153,6 +155,7 @@ func (o *OverlayService) fitMonitor() {
 	o.mu.Lock()
 	o.width = screen.Bounds.Width
 	o.height = screen.Bounds.Height
+	o.toastBottomInset = notificationBottomInset(screen)
 	o.mu.Unlock()
 }
 func (o *OverlayService) viewport() (int, int) {

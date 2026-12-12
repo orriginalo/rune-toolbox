@@ -493,6 +493,8 @@ RuneOverlay.onBeforeHide(callback) registers an async flush hook and returns an 
 
 ## 12. Rune notifications (Toolbox 0.17.0)
 
+0.17.1 presentation correction: the lifetime strip derives its fraction from updatedAt/expiresAt and a shared wall clock; it never restarts due to unrelated card changes. The stack clears the monitor's bottom work-area reservation by 16 DIP, with a minimum 64 DIP inset. This changes only notification placement, not full-screen widget bounds.
+
 All module IPC notifications, progress, process failures, core alarms and installation results share a single center. Windows system toasts and the old in-hub toast list are replaced. Cards use the existing transparent AlwaysOnTop HUD; passive mode remains click-through and NOACTIVATE. Native Show preserves the Wails/WebView2 visibility path. No new hotkey or focus transfer is introduced. This is a desktop compositor overlay, not injected rendering for exclusive-fullscreen games.
 
 At most four cards are visible. Notification IDs are scoped by module; updating an ID replaces its content in place, without another card or repeated sound. Progress remains until completion; 100% becomes success, and a following notify with the same ID updates that card. info/success expire after 4s, warn after 6s, error after 9s. Expiration belongs to Go, not a browser animation. Evicted active progress does not repeatedly return on every tick; its completion can appear normally. Dismiss buttons are available only in interactive overlay mode.

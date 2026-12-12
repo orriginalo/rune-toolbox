@@ -29,6 +29,13 @@ type NotificationCenter struct {
 	recentErrors map[string]time.Time
 }
 
+func notificationBottomInset(screen *application.Screen) int {
+	if screen == nil || screen.WorkArea.Height <= 0 {
+		return 64
+	}
+	return max(64, screen.Bounds.Y+screen.Bounds.Height-screen.WorkArea.Y-screen.WorkArea.Height+16)
+}
+
 func newNotificationCenter(dir string) (*NotificationCenter, error) {
 	c, err := notice.Open(filepath.Join(dir, "notifications.json"))
 	if err != nil {

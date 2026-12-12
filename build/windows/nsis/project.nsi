@@ -2,7 +2,7 @@ Unicode true
 !define INFO_PROJECTNAME "rune-toolbox"
 !define INFO_COMPANYNAME "runedeluxe"
 !define INFO_PRODUCTNAME "Rune Toolbox"
-!define INFO_PRODUCTVERSION "0.21.1"
+!define INFO_PRODUCTVERSION "0.21.2"
 !define INFO_COPYRIGHT "© 2026 runedeluxe"
 !define PRODUCT_EXECUTABLE "rune-toolbox.exe"
 !define WAILS_INSTALL_SCOPE "user"

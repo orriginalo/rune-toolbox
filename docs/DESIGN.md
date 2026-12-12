@@ -3,7 +3,7 @@
 ## 1. Philosophy & Reference
 Desktop system utility hub inspired by **Microsoft PowerToys**, **Linear**, and **Raycast**.
 - **Tone:** Calm, utilitarian, high-density, minimalist dark UI.
-- **Depth strategy:** Flat surfaces separated by crisp `1px` hairline borders. **No drop shadows**, no glassmorphism, no neon glows.
+- **Depth strategy:** Flat surfaces separated by crisp `1px` hairline borders. **No drop shadows**, no decorative glassmorphism, no neon glows. Notification cards alone may use a subtle 8px backdrop blur over near-opaque `#16161B` (0.17.0).
 - **Anti-AI-Slop Rules (STRICT):**
   - NO decorative background gradients, radial glows, or animated blobs. Module banner images may use neutral gradient overlays fading into the workspace at the top and bottom for readability.
   - NO oversized padding (`p-8`, `gap-8`) or bloated hero sections.

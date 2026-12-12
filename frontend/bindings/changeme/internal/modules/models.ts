@@ -11,6 +11,8 @@ export interface Action {
 }
 
 export interface Event {
+    "moduleName"?: string;
+    "moduleIcon"?: string;
     "data"?: any;
     "moduleID": string;
     "revision": number;
@@ -66,6 +68,10 @@ export interface Manifest {
 export type ModuleUI = any;
 
 export interface Notification {
+    "id"?: string;
+    "silent"?: boolean;
+    "sound"?: string;
+    "progress"?: number | null;
     "level": string;
     "title": string;
     "body": string;

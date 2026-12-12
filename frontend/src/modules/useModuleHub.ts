@@ -1,7 +1,7 @@
 import { onMounted, onScopeDispose, reactive, ref } from 'vue'
 import { Events } from '@wailsio/runtime'
 import { ModuleManager } from '../../bindings/changeme'
-import type { ModuleManifest, ModuleState, SettingsValues, ModuleAction, ModuleEvent, HubNotification } from './types'
+import type { ModuleManifest, ModuleState, SettingsValues, ModuleAction, ModuleEvent } from './types'
 
 export function useModuleHub() {
   const modules = ref<ModuleManifest[]>([])
@@ -14,17 +14,11 @@ export function useModuleHub() {
   const initialized = ref(false)
   const error = ref('')
   const issues = ref<string[]>([])
-  const notifications = ref<HubNotification[]>([])
   let scanning = false
   let buffered: ModuleEvent[] = []
 
   function apply(event: ModuleEvent) {
     if (!states[event.moduleID]) return
-    // A snapshot already includes state/log updates, but notifications remain discrete events.
-    if (event.kind === 'notify' && event.notification && !notifications.value.some(({ id }) => id === event.revision)) {
-      notifications.value.push({ ...event.notification, id: event.revision, moduleID: event.moduleID })
-      if (notifications.value.length > 5) notifications.value.shift()
-    }
     if (event.revision <= (revisions.get(event.moduleID) ?? 0)) return
     revisions.set(event.moduleID, event.revision)
     if (event.kind === 'state' && event.state) states[event.moduleID] = event.state
@@ -55,7 +49,6 @@ export function useModuleHub() {
       for (const id of Object.keys(states)) {
         if (!ids.has(id)) { delete states[id]; delete drafts[id]; revisions.delete(id) }
       }
-      notifications.value = notifications.value.filter(({ moduleID }) => ids.has(moduleID))
       modules.value = (result.modules ?? []).map(({ manifest }) => manifest as ModuleManifest)
       for (const snapshot of result.modules ?? []) {
         const id = snapshot.manifest.id
@@ -121,7 +114,7 @@ export function useModuleHub() {
 
   onMounted(reloadModules)
   return {
-    modules, states, drafts, pending, directory, reloading, initialized, error, issues, notifications,
+    modules, states, drafts, pending, directory, reloading, initialized, error, issues,
     reloadModules, runAction, toggleService, saveSettings, setAutostart, clearLogs,
   }
 }

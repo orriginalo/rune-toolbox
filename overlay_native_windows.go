@@ -43,6 +43,14 @@ func overlayAppearance(window *application.WebviewWindow, clickThrough bool) err
 }
 
 func overlayCaptureFocus() uintptr { return uintptr(w32.GetForegroundWindow()) }
+func overlayShowPassive(window *application.WebviewWindow) {
+	application.InvokeSync(func() {
+		// NOACTIVATE is set by overlayAppearance. Wails.Show also restores the
+		// WebView2 controller; a bare ShowWindow leaves it hidden after Hide().
+		window.Show()
+		w32.ShowWindow(w32.HWND(uintptr(window.NativeWindow())), w32.SW_SHOWNOACTIVATE)
+	})
+}
 func overlayRestoreFocus(window *application.WebviewWindow, target uintptr) {
 	if target == 0 {
 		return

@@ -610,12 +610,6 @@
     overflow-wrap: anywhere;
   }
   .hub-message[role="alert"] { color: var(--color-status-err); }
-  .notifications { position: fixed; inset: auto 16px 16px auto; display: grid; gap: 8px; max-inline-size: min(360px, calc(100vw - 32px)); z-index: 10; }
-  .notification { display: flex; align-items: flex-start; gap: 12px; padding: 12px; background: var(--color-bg-surface); border: 1px solid var(--color-border-strong); border-radius: 6px; }
-  .notification strong { font-weight: 500; }
-  .notification p { color: var(--color-text-secondary); overflow-wrap: anywhere; }
-  .notification[data-level="error"] { border-color: var(--color-status-err); }
-  .notification[data-level="warn"] { border-color: var(--color-status-warn); }
   .toggle:disabled { cursor: default; opacity: .5; }
 }
 @layer components {

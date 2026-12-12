@@ -8,6 +8,7 @@ import { moduleTabs, type ModuleTab } from './modules/navigation'
 import ModuleView from './components/ModuleView.vue'
 import ModuleInstaller from './components/ModuleInstaller.vue'
 import OverlaySettings from './overlay/OverlaySettings.vue'
+import NotificationSettings from './notifications/NotificationSettings.vue'
 import ModuleOverlay from './overlay/ModuleOverlay.vue'
 import ConsolePanel from './components/ConsolePanel.vue'
 import ModuleActions from './components/ModuleActions.vue'
@@ -19,7 +20,7 @@ import ToggleSwitch from './components/ToggleSwitch.vue'
 import WorkspaceTabs from './components/WorkspaceTabs.vue'
 
 const {
-  modules, states, drafts, pending, directory, reloading, initialized, error, issues, notifications,
+  modules, states, drafts, pending, directory, reloading, initialized, error, issues,
   reloadModules, runAction, toggleService, saveSettings, setAutostart, clearLogs,
 } = useModuleHub()
 const selectedId = ref('')
@@ -91,6 +92,7 @@ async function windowAction(action: () => Promise<void>) {
             <section class="workspace-content content-width" aria-labelledby="hub-console">
               <ModuleInstaller @installed="reloadModules" />
               <OverlaySettings />
+              <NotificationSettings />
               <h2 id="hub-console" class="section-label">Консоль</h2>
               <div class="settings-list">
                 <div class="setting-row">
@@ -147,11 +149,5 @@ async function windowAction(action: () => Promise<void>) {
       </main>
     </div>
 
-    <aside v-if="notifications.length" class="notifications" aria-label="Уведомления модулей">
-      <div v-for="notification in notifications" :key="notification.id" class="notification" :data-level="notification.level" role="status">
-        <div><strong>{{ notification.title }}</strong><p>{{ notification.body }}</p></div>
-        <button type="button" class="control icon-button" aria-label="Закрыть уведомление" @click="notifications = notifications.filter(({ id }) => id !== notification.id)"><X :size="16" :stroke-width="1.75" aria-hidden="true" /></button>
-      </div>
-    </aside>
   </div>
 </template>

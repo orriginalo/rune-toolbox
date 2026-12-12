@@ -21,7 +21,7 @@ func (m *Manager) publishStateLocked(record *record) {
 	revision := m.nextLocked(record)
 	if m.emit != nil {
 		state := clone(record.state)
-		m.emit(Event{ModuleID: record.manifest.ID, Revision: revision, Kind: "state", State: &state})
+		m.emit(Event{ModuleID: record.manifest.ID, ModuleName: record.manifest.Name, ModuleIcon: record.manifest.Icon, Revision: revision, Kind: "state", State: &state})
 	}
 }
 func (m *Manager) logLocked(record *record, level, text string) {
@@ -47,6 +47,9 @@ func (m *Manager) consume(record *record, source *process, line string, stderr b
 		return
 	}
 	var payload struct {
+		ID      string   `json:"id"`
+		Silent  bool     `json:"silent"`
+		Sound   string   `json:"sound"`
 		Type    string   `json:"type"`
 		Percent *float64 `json:"percent"`
 		Message string   `json:"message"`
@@ -60,6 +63,10 @@ func (m *Manager) consume(record *record, source *process, line string, stderr b
 		m.logLocked(record, "WARN", "Invalid IPC JSON: "+line)
 		return
 	}
+	if len(payload.ID) > 128 || len(payload.Title) > 256 || len(payload.Body) > 4096 || len(payload.Message) > 4096 {
+		m.logLocked(record, "WARN", "IPC notification exceeds size limits")
+		return
+	}
 	switch payload.Type {
 	case "progress":
 		if payload.Percent == nil || math.IsNaN(*payload.Percent) || *payload.Percent < 0 || *payload.Percent > 100 {
@@ -68,6 +75,9 @@ func (m *Manager) consume(record *record, source *process, line string, stderr b
 		}
 		record.state.Progress = &Progress{Percent: *payload.Percent, Message: payload.Message, Running: true}
 		m.publishStateLocked(record)
+		if m.emit != nil {
+			m.emit(Event{ModuleID: record.manifest.ID, ModuleName: record.manifest.Name, ModuleIcon: record.manifest.Icon, Revision: m.nextLocked(record), Kind: "progress", Notification: &Notification{ID: payload.ID, Level: "info", Title: payload.Title, Body: payload.Message, Silent: payload.Silent, Progress: payload.Percent}})
+		}
 	case "status":
 		if payload.State != "ok" && payload.State != "warn" && payload.State != "err" && payload.State != "idle" {
 			m.logLocked(record, "WARN", "Invalid status IPC")
@@ -77,13 +87,13 @@ func (m *Manager) consume(record *record, source *process, line string, stderr b
 		source.statusReceived = true
 		m.publishStateLocked(record)
 	case "notify":
-		if payload.Level != "info" && payload.Level != "warn" && payload.Level != "error" {
+		if payload.Level != "info" && payload.Level != "success" && payload.Level != "warn" && payload.Level != "error" {
 			m.logLocked(record, "WARN", "Invalid notification IPC")
 			return
 		}
-		notification := Notification{payload.Level, payload.Title, payload.Body}
+		notification := Notification{ID: payload.ID, Level: payload.Level, Title: payload.Title, Body: payload.Body, Silent: payload.Silent, Sound: payload.Sound}
 		if m.emit != nil {
-			m.emit(Event{ModuleID: record.manifest.ID, Revision: m.nextLocked(record), Kind: "notify", Notification: &notification})
+			m.emit(Event{ModuleID: record.manifest.ID, ModuleName: record.manifest.Name, ModuleIcon: record.manifest.Icon, Revision: m.nextLocked(record), Kind: "notify", Notification: &notification})
 		}
 	default:
 		m.logLocked(record, "WARN", fmt.Sprintf("Unknown IPC type %q", payload.Type))

@@ -11,7 +11,6 @@ import (
 	"changeme/internal/modules"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
-	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
 //go:embed all:frontend/dist
@@ -42,8 +41,13 @@ func main() {
 	exe, _ := recoveryExecutable()
 	os.Setenv("TOOLBOX_EXECUTABLE", exe)
 	manager := &ModuleManager{}
+	notifier, err := newNotificationCenter(layout.Module("rune-toolbox"))
+	if err != nil {
+		log.Fatal(err)
+	}
 	manager.core, err = modules.NewWithData(root, layout.Data(), func(event modules.Event) {
 		manager.app.Event.Emit("module:event", event)
+		notifier.handle(event)
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -56,7 +60,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	notifier := notifications.New()
 	instanceKey := sha256.Sum256([]byte(layout.Root))
 	app := application.New(application.Options{
 		SingleInstance: &application.SingleInstanceOptions{UniqueID: fmt.Sprintf("io.runedeluxe.toolbox.h%x", instanceKey[:12]), OnSecondInstanceLaunch: func(application.SecondInstanceData) {
@@ -74,7 +77,10 @@ func main() {
 	})
 	manager.app = app
 	overlay.app = app
-	overlay.notify = notifier
+	notifier.app = app
+	manager.notices = notifier
+	notifier.overlay = overlay
+	overlay.notices = notifier
 	overlay.createMain()
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "Rune Toolbox",

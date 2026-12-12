@@ -88,11 +88,17 @@ type ScanResult struct {
 	Issues    []string   `json:"issues"`
 }
 type Notification struct {
-	Level string `json:"level"`
-	Title string `json:"title"`
-	Body  string `json:"body"`
+	ID       string   `json:"id,omitempty"`
+	Silent   bool     `json:"silent,omitempty"`
+	Sound    string   `json:"sound,omitempty"`
+	Progress *float64 `json:"progress,omitempty"`
+	Level    string   `json:"level"`
+	Title    string   `json:"title"`
+	Body     string   `json:"body"`
 }
 type Event struct {
+	ModuleName   string        `json:"moduleName,omitempty"`
+	ModuleIcon   string        `json:"moduleIcon,omitempty"`
 	Data         any           `json:"data,omitempty"`
 	ModuleID     string        `json:"moduleID"`
 	Revision     uint64        `json:"revision"`

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
-	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 	"math"
 	"os"
 	"path/filepath"
@@ -31,8 +30,9 @@ type OverlayService struct {
 	app           *application.App
 	store         *state.Store
 	main          *application.WebviewWindow
-	notify        *notifications.NotificationService
+	notices       *NotificationCenter
 	mu            sync.Mutex
+	windowMu      sync.Mutex
 	timers        map[string]*time.Timer
 	interactive   bool
 	hotkeyError   string
@@ -126,7 +126,11 @@ func (o *OverlayService) Snapshot() OverlaySnapshot {
 	interactive, err := o.interactive, o.hotkeyError
 	o.mu.Unlock()
 	saved := o.store.Snapshot()
-	return OverlaySnapshot{Hotkey: saved.Hotkey, HotkeyError: err, Interactive: interactive, Visible: state.WindowVisible(interactive, saved.Widgets), Widgets: saved.Widgets}
+	visible := state.WindowVisible(interactive, saved.Widgets)
+	if o.notices != nil && o.notices.hasSurface() {
+		visible = true
+	}
+	return OverlaySnapshot{Hotkey: saved.Hotkey, HotkeyError: err, Interactive: interactive, Visible: visible, Widgets: saved.Widgets}
 }
 func (o *OverlayService) broadcast() {
 	if o.app != nil {
@@ -157,6 +161,10 @@ func (o *OverlayService) viewport() (int, int) {
 	return max(240, o.width), max(240, o.height)
 }
 func (o *OverlayService) applyWindow() {
+	// Timer expiry, module events and the hotkey may arrive concurrently. Read
+	// interactive state only after serialising native visibility/style changes.
+	o.windowMu.Lock()
+	defer o.windowMu.Unlock()
 	o.mu.Lock()
 	ready, closed, target := o.ready, o.closed, o.returnFocus
 	o.mu.Unlock()
@@ -169,7 +177,11 @@ func (o *OverlayService) applyWindow() {
 	}
 	visible := o.main.IsVisible()
 	if snapshot.Visible && !visible {
-		o.main.Show()
+		if snapshot.Interactive {
+			o.main.Show()
+		} else {
+			overlayShowPassive(o.main)
+		}
 	} else if !snapshot.Visible && visible {
 		o.main.Hide()
 	}

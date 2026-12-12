@@ -97,8 +97,8 @@
     readTextFile: (filename) => call("readTextFile", { filename }),
     deleteTextFile: (filename, options = {}) =>
       call("deleteTextFile", { filename, options }),
-    notify: (title, message, key = "") =>
-      call("notify", { title, message, key }),
+    notify: (title, message, key = "", options = {}) =>
+      call("notify", { title, message, key, options }),
     scheduleNotification: (key, deadline, title, message) =>
       call("scheduleNotification", { key, deadline, title, message }),
     cancelNotification: (key) => call("cancelNotification", { key }),

@@ -8,6 +8,8 @@ import {
   EyeOff,
   Move,
   X,
+  VolumeX,
+  BellOff,
 } from "lucide-vue-next";
 import { OverlayService } from "../../bindings/changeme";
 import { useModuleHub } from "../modules/useModuleHub";
@@ -15,6 +17,9 @@ import { moduleIcon } from "../modules/icons";
 import ToggleSwitch from "../components/ToggleSwitch.vue";
 import HudWidget from "./HudWidget.vue";
 import type { Rect } from "./geometry";
+import ToastStack from '../notifications/ToastStack.vue';
+import { useNotifications } from '../notifications/useNotifications';
+const {state:noticeState,ready:noticeReady,saving:noticeSaving,error:noticeError,save:saveNotices,dismiss:dismissNotice}=useNotifications();
 
 const { modules, states, error, reloadModules } = useModuleHub();
 const snapshot = ref<Awaited<ReturnType<typeof OverlayService.Snapshot>>>({
@@ -149,6 +154,8 @@ onScopeDispose(() => {
         </div>
       </details>
       <span class="hud-toolbar-divider" />
+      <button class="hud-toolbar-button" :aria-pressed="noticeState.settings.muted" :disabled="!noticeReady || noticeSaving" title="Без звука" aria-label="Без звука" @click="perform(()=>saveNotices({muted:!noticeState.settings.muted}))"><VolumeX :size="15" aria-hidden="true"/></button>
+      <button class="hud-toolbar-button" :aria-pressed="noticeState.settings.dnd" :disabled="!noticeReady || noticeSaving" title="Не беспокоить" aria-label="Не беспокоить" @click="perform(()=>saveNotices({dnd:!noticeState.settings.dnd}))"><BellOff :size="15" aria-hidden="true"/></button>
       <button
         class="hud-toolbar-button"
         :aria-pressed="arranging"
@@ -179,11 +186,11 @@ onScopeDispose(() => {
       </button>
     </header>
     <p
-      v-if="snapshot.interactive && (error || snapshot.hotkeyError)"
+      v-if="snapshot.interactive && (error || noticeError || snapshot.hotkeyError)"
       class="hud-error"
       role="alert"
     >
-      {{ error || snapshot.hotkeyError }}
+      {{ error || noticeError || snapshot.hotkeyError }}
     </p>
     <p
       v-if="
@@ -218,5 +225,6 @@ onScopeDispose(() => {
         @hide="perform(() => setWidgetVisible(module.id, false))"
       />
     </template>
+    <ToastStack :items="noticeState.items" :interactive="snapshot.interactive" @dismiss="dismissNotice"/>
   </main>
 </template>

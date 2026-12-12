@@ -3,9 +3,8 @@ package main
 import (
 	"changeme/internal/modules"
 	state "changeme/internal/overlay"
+	"encoding/json"
 	"errors"
-	"fmt"
-	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 	"math"
 	"sort"
 	"time"
@@ -43,7 +42,17 @@ func (o *OverlayService) Call(id, method string, args map[string]any) (any, erro
 		}
 		return nil, o.core.DeleteOverlayTextFile(id, str("filename"), options.ExpectedUpdatedAt)
 	case "notify":
-		return o.deliver(id, str("key"), str("title"), str("message"), str("_surface"))
+		var options modules.Notification
+		if raw, ok := args["options"]; ok {
+			data, err := json.Marshal(raw)
+			if err != nil {
+				return nil, err
+			}
+			if err = json.Unmarshal(data, &options); err != nil {
+				return nil, err
+			}
+		}
+		return o.deliver(id, str("key"), str("title"), str("message"), str("_surface"), options)
 	case "scheduleNotification":
 		if len(str("title")) > 256 || len(str("message")) > 4096 {
 			return nil, errors.New("notification too long")
@@ -111,7 +120,7 @@ func (o *OverlayService) arm(alarm state.Alarm) {
 	}
 	o.timers[key] = time.AfterFunc(max(0, time.Until(time.UnixMilli(alarm.Deadline))), func() { _, _ = o.deliver(alarm.ModuleID, alarm.Key, alarm.Title, alarm.Message, alarm.Surface) })
 }
-func (o *OverlayService) deliver(id, key, title, body, surface string) (bool, error) {
+func (o *OverlayService) deliver(id, key, title, body, surface string, options ...modules.Notification) (bool, error) {
 	// Alarms persisted by older hosts used the old presentation names.
 	if surface == "workspace" {
 		surface = "hub"
@@ -165,14 +174,9 @@ func (o *OverlayService) deliver(id, key, title, body, surface string) (bool, er
 		}
 		o.mu.Unlock()
 	}
-	_ = o.core.NotifyOverlay(id, title, body)
-	if o.notify != nil {
-		if err := o.notify.SendNotification(notifications.NotificationOptions{ID: fmt.Sprintf("rune-%d", time.Now().UnixNano()), Title: title, Body: body}); err != nil {
-			o.app.Logger.Warn("native notification", "error", err)
-		}
-	}
+	_ = o.core.NotifyOverlay(id, title, body, options...)
 	if o.app != nil {
-		o.app.Event.Emit("overlay:message", map[string]any{"moduleId": id, "type": "notification", "soundMode": surface, "key": key, "title": title, "message": body})
+		o.app.Event.Emit("overlay:message", map[string]any{"moduleId": id, "type": "notification", "soundMode": "native", "key": key, "title": title, "message": body})
 	}
 	return true, nil
 }

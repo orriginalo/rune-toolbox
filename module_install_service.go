@@ -2,6 +2,7 @@ package main
 
 import (
 	"changeme/internal/installer"
+	"changeme/internal/notice"
 	"changeme/internal/storage"
 	"context"
 	"errors"
@@ -47,6 +48,7 @@ func (m *ModuleManager) ImportModuleArchive(filename string) error {
 	go func() {
 		defer m.install.work.Done()
 		defer cancel()
+		defer m.publishInstallResult()
 		if old != nil {
 			os.RemoveAll(old.Directory)
 		}
@@ -183,6 +185,7 @@ func (m *ModuleManager) InstallPreparedModule() error {
 	go func() {
 		defer m.install.work.Done()
 		defer cancel()
+		defer m.publishInstallResult()
 		stage, err := os.MkdirTemp(m.core.InstallationRoot(), ".install-*")
 		if err == nil {
 			defer os.RemoveAll(stage)
@@ -212,4 +215,20 @@ func (m *ModuleManager) CancelModuleInstall() {
 	if m.install.cancel != nil {
 		m.install.cancel()
 	}
+}
+
+func (m *ModuleManager) publishInstallResult() {
+	if m.notices == nil {
+		return
+	}
+	s := m.GetModuleInstall()
+	n := notice.Item{ID: "system:install:" + s.OperationID, ModuleName: "Система", Icon: "package", Title: "Модуль установлен", Body: s.Source, Level: "success"}
+	if s.Error != "" {
+		n.Title = "Не удалось установить модуль"
+		n.Body = s.Error
+		n.Level = "error"
+	} else if s.Phase != "Установлен" {
+		return
+	}
+	m.notices.publish(n)
 }

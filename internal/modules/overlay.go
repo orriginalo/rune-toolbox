@@ -250,7 +250,7 @@ func expandOverlayDir(value string, dataRoot ...string) (string, error) {
 	}
 	return filepath.Clean(value), nil
 }
-func (m *Manager) NotifyOverlay(id, title, body string) error {
+func (m *Manager) NotifyOverlay(id, title, body string, options ...Notification) error {
 	m.operations.Lock()
 	defer m.operations.Unlock()
 	r, err := m.lookup(id)
@@ -263,8 +263,17 @@ func (m *Manager) NotifyOverlay(id, title, body string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	revision := m.nextLocked(r)
+	n := Notification{Level: "info"}
+	if len(options) > 0 {
+		n = options[0]
+		if n.Level == "" {
+			n.Level = "info"
+		}
+	}
+	n.Title = title
+	n.Body = body
 	if m.emit != nil {
-		m.emit(Event{ModuleID: id, Revision: revision, Kind: "notify", Notification: &Notification{Level: "info", Title: title, Body: body}})
+		m.emit(Event{ModuleID: id, ModuleName: r.manifest.Name, ModuleIcon: r.manifest.Icon, Revision: revision, Kind: "notify", Notification: &n})
 	}
 	return nil
 }

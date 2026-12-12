@@ -1,13 +1,15 @@
 <script setup lang="ts">
+defineProps<{ embedded?: boolean }>()
 import { computed,onMounted,onScopeDispose,ref } from 'vue'
 import { Events } from '@wailsio/runtime'
 import { Download,RefreshCw,RotateCcw } from 'lucide-vue-next'
 import { UpdateService } from '../../bindings/changeme'
 import ToggleSwitch from './ToggleSwitch.vue'
+const emit=defineEmits<{ summary: [value: {current:string; latest:string; phase:string; autoCheck:boolean; error:string}] }>()
 type Snapshot=Awaited<ReturnType<typeof UpdateService.Snapshot>>
 const state=ref<Snapshot>(),error=ref(''),saving=ref(false),restarting=ref(false)
 let disposed=false
-function apply(value:Snapshot){if(!disposed&&value.revision>=(state.value?.revision??0))state.value=value}
+function apply(value:Snapshot){if(!disposed&&value.revision>=(state.value?.revision??0)){state.value=value;emit('summary',{current:value.current,latest:value.latest,phase:value.phase,autoCheck:value.preferences.autoCheck,error:value.error})}}
 const off=Events.On('app:update',({data})=>apply(data))
 onMounted(async()=>{try{apply(await UpdateService.Snapshot())}catch(e){error.value=String(e)}})
 onScopeDispose(()=>{disposed=true;off()})
@@ -21,8 +23,8 @@ async function preferences(key:'autoCheck'|'autoDownload',value:boolean){if(!sta
 async function restart(){restarting.value=true;await action(()=>UpdateService.Restart());restarting.value=false}
 </script>
 <template>
- <section class="update-settings" aria-labelledby="update-heading">
-  <h2 id="update-heading" class="section-label">Обновления Toolbox</h2>
+ <section class="update-settings" :aria-labelledby="embedded ? undefined : 'update-heading'">
+  <h2 v-if="!embedded" id="update-heading" class="section-label">Обновления Toolbox</h2>
   <div v-if="!state" class="update-loading" role="status" aria-label="Загрузка настроек обновлений"></div>
   <template v-else>
    <div class="update-overview">

@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+defineProps<{ embedded?: boolean }>()
+import { onMounted, ref, watch } from "vue";
 import { OverlayService } from "../../bindings/changeme";
+const emit=defineEmits<{ summary: [value:string] }>()
 const hotkey = ref("Ctrl+Shift+R"),
   saved = ref(""),
   error = ref(""),
   busy = ref(false);
+watch(saved,value=>{if(value)emit('summary',value)})
 onMounted(async () => {
   try {
     const s = await OverlayService.Snapshot();
@@ -30,7 +33,7 @@ async function save() {
 </script>
 <template>
   <section class="overlay-settings">
-    <h2 class="section-label">Оверлей</h2>
+    <h2 v-if="!embedded" class="section-label">Оверлей</h2>
     <div class="settings-list">
       <div class="setting-row">
         <div class="setting-copy">

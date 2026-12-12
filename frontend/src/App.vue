@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { Events } from '@wailsio/runtime'
-import { FolderOpen, Maximize, Settings, X } from 'lucide-vue-next'
+import { FolderOpen, Maximize, X } from 'lucide-vue-next'
 import { hideWindow, minimizeWindow, toggleMaximizeWindow } from './desktop'
 import { useModuleHub } from './modules/useModuleHub'
 import { moduleTabs, type ModuleTab } from './modules/navigation'
 import ModuleView from './components/ModuleView.vue'
-import ModuleInstaller from './components/ModuleInstaller.vue'
-import ModuleDocumentation from './components/ModuleDocumentation.vue'
-import UpdateSettings from './components/UpdateSettings.vue'
-import OverlaySettings from './overlay/OverlaySettings.vue'
-import NotificationSettings from './notifications/NotificationSettings.vue'
+import HubSettings from './components/HubSettings.vue'
 import ModuleOverlay from './overlay/ModuleOverlay.vue'
 import ConsolePanel from './components/ConsolePanel.vue'
 import ModuleActions from './components/ModuleActions.vue'
@@ -83,33 +79,7 @@ async function windowAction(action: () => Promise<void>) {
           <button type="button" class="control icon-button" aria-label="Скрыть предупреждения" @click="issues = []"><X :size="16" :stroke-width="1.75" aria-hidden="true" /></button>
         </div>
 
-        <template v-if="hubOpen">
-          <header class="module-header">
-            <div class="module-header-inner content-width">
-              <div class="module-emblem"><Settings :size="22" :stroke-width="1.75" aria-hidden="true" /></div>
-              <div class="module-intro"><h1>Настройки</h1><p>Параметры Rune Toolbox</p></div>
-            </div>
-          </header>
-          <div class="workspace-scroll">
-            <section class="workspace-content content-width" aria-labelledby="hub-console">
-              <UpdateSettings />
-              <ModuleInstaller @installed="reloadModules" />
-              <ModuleDocumentation />
-              <OverlaySettings />
-              <NotificationSettings />
-              <h2 id="hub-console" class="section-label">Консоль</h2>
-              <div class="settings-list">
-                <div class="setting-row">
-                  <div class="setting-copy">
-                    <label for="hub-autoscroll">Автопрокрутка</label>
-                    <p id="hub-autoscroll-hint">Показывать последние строки журнала</p>
-                  </div>
-                  <ToggleSwitch id="hub-autoscroll" v-model="autoScroll" describedby="hub-autoscroll-hint" />
-                </div>
-              </div>
-            </section>
-          </div>
-        </template>
+        <HubSettings v-if="hubOpen" v-model="autoScroll" @installed="reloadModules" />
 
         <template v-else-if="selected && state">
           <div class="masthead-collapse" :inert="focused">

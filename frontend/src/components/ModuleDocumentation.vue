@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineProps<{ embedded?: boolean }>()
 import { onScopeDispose, ref } from 'vue'
 import { Check, Copy } from 'lucide-vue-next'
 import { ModuleManager } from '../../bindings/changeme'
@@ -17,8 +18,8 @@ async function copySpec(){
 onScopeDispose(()=>clearTimeout(reset))
 </script>
 <template>
-  <section class="module-documentation" aria-labelledby="module-docs-heading">
-    <h2 id="module-docs-heading" class="section-label">Разработка модулей</h2>
+  <section class="module-documentation" :aria-labelledby="embedded ? undefined : 'module-docs-heading'">
+    <h2 v-if="!embedded" id="module-docs-heading" class="section-label">Разработка модулей</h2>
     <div class="settings-list">
       <div class="setting-row">
         <div class="setting-copy">

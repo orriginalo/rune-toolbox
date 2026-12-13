@@ -1,6 +1,7 @@
 package main
 
 import (
+	"changeme/internal/modules"
 	"changeme/internal/storage"
 	"os"
 	"path/filepath"
@@ -24,6 +25,9 @@ func installedModuleRoot(legacy string) (string, error) {
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() || entry.Name() == "pulse-radar" {
+			continue
+		}
+		if modules.WasUninstalled(root, entry.Name()) {
 			continue
 		}
 		src := filepath.Join(legacy, entry.Name())

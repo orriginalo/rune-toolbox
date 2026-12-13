@@ -1,10 +1,10 @@
 {
 	"fixed": {
-		"file_version": "0.21.2"
+		"file_version": "0.22.0"
 	},
 	"info": {
 		"0409": {
-			"ProductVersion": "0.21.2",
+			"ProductVersion": "0.22.0",
 			"CompanyName": "runedeluxe",
 			"FileDescription": "Rune Toolbox",
 			"LegalCopyright": "© 2026, runedeluxe",

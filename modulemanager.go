@@ -15,6 +15,7 @@ import (
 type ModuleManager struct {
 	orderMu sync.Mutex
 	install moduleInstall
+	overlay *OverlayService
 	notices *NotificationCenter
 	core    *modules.Manager
 	app     *application.App

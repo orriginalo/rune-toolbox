@@ -124,3 +124,6 @@ func (q *FXQueue) NextDeadline() time.Time {
 	}
 	return next
 }
+
+// Remove cancels any queued effect lease for an uninstalled module.
+func (q *FXQueue) Remove(id string) { q.mu.Lock(); defer q.mu.Unlock(); delete(q.sessions, id) }

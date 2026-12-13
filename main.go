@@ -73,6 +73,7 @@ func main() {
 		log.Fatal(err)
 	}
 	updates := newUpdateService(layout.Module("rune-toolbox"))
+	manager.overlay = overlay
 	updates.core = manager.core
 	updates.notices = notifier
 	instanceKey := sha256.Sum256([]byte(layout.Root))

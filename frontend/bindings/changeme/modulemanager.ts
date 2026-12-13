@@ -61,6 +61,10 @@ export function PrepareModuleInstall(repository: string): $CancellablePromise<vo
     return $Call.ByID(3855840099, repository);
 }
 
+export function RemoveModule(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1018584097, id);
+}
+
 export function RunAction(moduleID: string, actionID: string): $CancellablePromise<void> {
     return $Call.ByID(2170096572, moduleID, actionID);
 }

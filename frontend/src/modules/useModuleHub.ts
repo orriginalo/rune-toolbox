@@ -14,6 +14,7 @@ export function useModuleHub() {
   const initialized = ref(false)
   const error = ref('')
   const issues = ref<string[]>([])
+  let queuedReload = false
   let scanning = false
   let buffered: ModuleEvent[] = []
 
@@ -35,6 +36,7 @@ export function useModuleHub() {
     else apply(event)
   })
   onScopeDispose(unsubscribe)
+  onScopeDispose(Events.On('modules:changed', () => { if (reloading.value) queuedReload = true; else void reloadModules() }))
 
   async function reloadModules() {
     if (reloading.value) return
@@ -68,6 +70,7 @@ export function useModuleHub() {
       buffered = []
       reloading.value = false
       initialized.value = true
+      if (queuedReload) { queuedReload = false; void reloadModules() }
     }
   }
 
@@ -108,6 +111,11 @@ export function useModuleHub() {
     if (saved && module) module.autostart = enabled
     return saved
   }
+  async function removeModule(id: string) {
+    const removed = await perform(id, () => ModuleManager.RemoveModule(id))
+    if (removed) await reloadModules()
+    return removed
+  }
   function clearLogs(id: string) {
     return perform(id, () => ModuleManager.ClearLogs(id))
   }
@@ -115,6 +123,6 @@ export function useModuleHub() {
   onMounted(reloadModules)
   return {
     modules, states, drafts, pending, directory, reloading, initialized, error, issues,
-    reloadModules, runAction, toggleService, saveSettings, setAutostart, clearLogs,
+    reloadModules, runAction, toggleService, saveSettings, setAutostart, clearLogs, removeModule,
   }
 }

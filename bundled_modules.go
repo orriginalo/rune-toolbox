@@ -1,6 +1,7 @@
 package main
 
 import (
+	"changeme/internal/modules"
 	"embed"
 	"io/fs"
 	"os"
@@ -24,6 +25,9 @@ func installBundledModules(root string) error {
 			continue
 		}
 		id := entry.Name()
+		if modules.WasUninstalled(root, id) {
+			continue
+		}
 		target := filepath.Join(root, id)
 		if _, err := os.Stat(target); err == nil {
 			continue

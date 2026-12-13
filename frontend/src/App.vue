@@ -5,6 +5,8 @@ import { FolderOpen, Maximize, X } from 'lucide-vue-next'
 import { hideWindow, minimizeWindow, toggleMaximizeWindow } from './desktop'
 import { useModuleHub } from './modules/useModuleHub'
 import { moduleTabs, type ModuleTab } from './modules/navigation'
+import ModuleRemoval from './components/ModuleRemoval.vue'
+import type { ModuleManifest } from './modules/types'
 import ModuleView from './components/ModuleView.vue'
 import HubSettings from './components/HubSettings.vue'
 import ModuleOverlay from './overlay/ModuleOverlay.vue'
@@ -19,8 +21,9 @@ import WorkspaceTabs from './components/WorkspaceTabs.vue'
 
 const {
   modules, states, drafts, pending, directory, reloading, initialized, error, issues,
-  reloadModules, runAction, toggleService, saveSettings, setAutostart, clearLogs,
+  reloadModules, runAction, toggleService, saveSettings, setAutostart, clearLogs, removeModule,
 } = useModuleHub()
+const removing = ref<ModuleManifest>()
 const selectedId = ref('')
 const selected = computed(() => modules.value.find(({ id }) => id === selectedId.value))
 const state = computed(() => selected.value ? states[selected.value.id] : undefined)
@@ -86,7 +89,7 @@ async function windowAction(action: () => Promise<void>) {
             <div class="masthead-clip">
               <div class="module-masthead" :class="{ 'has-banner': selected.banner }">
                 <img v-if="selected.banner" :src="selected.banner" class="module-banner" alt="" aria-hidden="true" />
-                <ModuleHeader :module="selected" />
+                <ModuleHeader :module="selected" @remove="removing = selected" />
                 <WorkspaceTabs v-model="tab" :tabs="tabs">
                   <div v-if="['service', 'hybrid'].includes(selected.type)" class="module-control">
                     <span id="service-status" class="service-status" role="status">
@@ -123,5 +126,6 @@ async function windowAction(action: () => Promise<void>) {
       </main>
     </div>
 
+    <ModuleRemoval v-if="removing" :module="removing" :remove="removeModule" :error="error" @close="removing = undefined"/>
   </div>
 </template>

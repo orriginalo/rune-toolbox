@@ -2,6 +2,7 @@
 defineProps<{ embedded?: boolean }>()
 import { onMounted, ref, watch } from "vue";
 import { OverlayService } from "../../bindings/changeme";
+import HubAutostart from '../components/HubAutostart.vue'
 const emit=defineEmits<{ summary: [value:string] }>()
 const hotkey = ref("Ctrl+Shift+R"),
   saved = ref(""),
@@ -35,6 +36,7 @@ async function save() {
   <section class="overlay-settings">
     <h2 v-if="!embedded" class="section-label">Оверлей</h2>
     <div class="settings-list">
+      <HubAutostart v-if="embedded" />
       <div class="setting-row">
         <div class="setting-copy">
           <label for="overlay-hotkey">Горячая клавиша</label>

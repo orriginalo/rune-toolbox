@@ -100,9 +100,10 @@ func main() {
 	overlay.notices = notifier
 	overlay.createMain()
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Rune Toolbox",
-		Name:  "main",
-		Width: 960, Height: 640,
+		Hidden: len(os.Args) == 2 && os.Args[1] == startInTrayFlag,
+		Title:  "Rune Toolbox",
+		Name:   "main",
+		Width:  960, Height: 640,
 		MinWidth: 760, MinHeight: 520,
 		Frameless:      true,
 		EnableFileDrop: true,

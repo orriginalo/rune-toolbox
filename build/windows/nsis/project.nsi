@@ -2,7 +2,7 @@ Unicode true
 !define INFO_PROJECTNAME "rune-toolbox"
 !define INFO_COMPANYNAME "runedeluxe"
 !define INFO_PRODUCTNAME "Rune Toolbox"
-!define INFO_PRODUCTVERSION "0.22.0"
+!define INFO_PRODUCTVERSION "0.23.0"
 !define INFO_COPYRIGHT "© 2026 runedeluxe"
 !define PRODUCT_EXECUTABLE "rune-toolbox.exe"
 !define WAILS_INSTALL_SCOPE "user"
@@ -81,6 +81,7 @@ Section "Uninstall"
  Delete "$INSTDIR\uninstall.exe"
  RMDir "$INSTDIR"
  Delete "$SMPROGRAMS\Rune Toolbox.lnk"
+ DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Rune Toolbox"
  DeleteRegKey HKCU "${UNINST_KEY}"
  ; Shared data, installed modules and backup archives are deliberately retained.
 SectionEnd

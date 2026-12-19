@@ -33,6 +33,10 @@ export function CopyModuleSpec(): $CancellablePromise<void> {
     return $Call.ByID(1462473363);
 }
 
+export function GetHubAutostart(): $CancellablePromise<boolean> {
+    return $Call.ByID(2510245959);
+}
+
 export function GetModuleInstall(): $CancellablePromise<$models.InstallSnapshot> {
     return $Call.ByID(3363604062);
 }
@@ -83,6 +87,10 @@ export function ScanModules(): $CancellablePromise<modules$0.ScanResult> {
 
 export function SetAutostart(moduleID: string, enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(3292877824, moduleID, enabled);
+}
+
+export function SetHubAutostart(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4054413243, enabled);
 }
 
 export function StartService(moduleID: string): $CancellablePromise<void> {

@@ -1,5 +1,7 @@
 # Карта модулей Rune Ecosystem
 
+Toolbox 0.24.0: Hub Settings live search indexes hub controls and installed module settings_schema labels, categories and descriptions through frontend/src/modules/settingsSearch.ts. Search uses manifest metadata only. HubSettings opens and focuses hub controls, while App routes module results to the Settings tab and focuses the selected field. The query stays in App while navigating.
+
 Toolbox 0.23.0: HubAutostart.vue adds the Windows sign-in switch in Controls and Overlay. ModuleManager reads/writes the current user Run entry through hub_autostart_windows.go and targets the installed executable when called from dev. main.go handles --start-in-tray by starting the main window hidden while initializing the tray and module services normally. The NSIS uninstaller removes the Run entry.
 
 Toolbox 0.22.0: ModuleHeader exposes a removal button and ModuleRemoval confirms it. ModuleManager.RemoveModule serializes against installer activity, core RemoveModule refuses active actions/source checkouts, stops the service tree, closes UI/widget/FX static roots and atomically retires runtime files to programs/modules/.uninstalled/<id>/runtime-*. Shared data is retained. WasUninstalled suppresses bundled/legacy bootstrap so removed modules stay removed; explicit archive/GitHub/manual reinstall remains possible. Overlay alarms/timers and FX are cleared, layouts reconciled; modules:changed refreshes each useModuleHub catalog (queued if a scan is in flight). Recovery copies follow the existing .previous-* installer policy.

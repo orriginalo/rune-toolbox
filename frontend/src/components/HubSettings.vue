@@ -1,22 +1,26 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onScopeDispose, ref } from 'vue'
-import { ArrowLeft, ArrowRight, Bell, Code2, Layers, RefreshCw, Settings } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Bell, Code2, Layers, RefreshCw, Search, Settings, X } from 'lucide-vue-next'
 import HubInstaller from './ModuleInstaller.vue'
 import UpdateSettings from './UpdateSettings.vue'
 import OverlaySettings from '../overlay/OverlaySettings.vue'
 import NotificationSettings from '../notifications/NotificationSettings.vue'
 import ModuleDocumentation from './ModuleDocumentation.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
+import type { ModuleManifest } from '../modules/types'
+import { revealSetting, searchSettings, settingsIndex, type HubSection, type SettingsResult } from '../modules/settingsSearch'
 import metadata from '../../package.json'
 const autoScroll=defineModel<boolean>({required:true})
-defineEmits<{installed:[]}>()
+const query = defineModel<string>('query', { required: true })
+const props = defineProps<{ modules: ModuleManifest[] }>()
+const emit = defineEmits<{ installed: []; moduleSetting: [moduleId: string, target: string] }>()
 const sections=[
  {id:'updates',title:'Обновления',icon:RefreshCw},
  {id:'overlay',title:'Управление и оверлей',icon:Layers},
  {id:'notifications',title:'Уведомления',icon:Bell},
  {id:'development',title:'Разработка',icon:Code2},
 ] as const
-type Section=typeof sections[number]['id']
+type Section = HubSection
 const active=ref<Section|null>(null)
 const current=computed(()=>sections.find(item=>item.id===active.value))
 const update=ref<{current:string;latest:string;phase:string;autoCheck:boolean;error:string}>()
@@ -31,16 +35,39 @@ const descriptions=computed(()=>{
  }
  return {updates,overlay:hotkey.value?`Оверлей: ${hotkey.value}`:'Загрузка горячей клавиши…',notifications:n?(n.dnd?'Не беспокоить':n.muted?'Без звука':`Громкость ${Math.round(n.volume*100)}%`):'Загрузка настроек звука…',development:'MODULE_SPEC.md и инструменты разработчика'}
 })
+const searchInput = ref<HTMLInputElement>()
+const searching = computed(() => query.value.trim().length > 0)
+const index = computed(() => settingsIndex(props.modules, hotkey.value))
+const results = computed(() => searchSettings(index.value, query.value))
+
+async function openResult(result?: SettingsResult) {
+ if (!result) return
+ if ('moduleId' in result) {
+  emit('moduleSetting', result.moduleId, result.target)
+  return
+ }
+ await open(result.section)
+ revealSetting(result.target)
+}
+
+function clearSearch() {
+ query.value = ''
+ searchInput.value?.focus()
+}
+
 async function open(id:Section|null){
  const previous=active.value
  active.value=id
  await nextTick()
- document.getElementById(id?'hub-settings-heading':`settings-tile-${previous}`)?.focus({preventScroll:true})
+ const target = !id && searching.value ? searchInput.value : document.getElementById(id ? 'hub-settings-heading' : `settings-tile-${previous}`)
+ target?.focus({ preventScroll: true })
  document.getElementById('hub-settings-scroll')?.scrollTo({top:0})
 }
 function escape(event:KeyboardEvent){
- if(event.key!=='Escape'||event.defaultPrevented||!active.value||document.querySelector('dialog[open], [role="menu"]'))return
- event.preventDefault();void open(null)
+ if(event.key!=='Escape'||event.defaultPrevented||(!active.value&&!searching.value)||document.querySelector('dialog[open], [role="menu"]'))return
+ event.preventDefault()
+ if (active.value) void open(null)
+ else clearSearch()
 }
 onMounted(()=>document.addEventListener('keydown',escape))
 onScopeDispose(()=>document.removeEventListener('keydown',escape))
@@ -56,7 +83,23 @@ onScopeDispose(()=>document.removeEventListener('keydown',escape))
  <div id="hub-settings-scroll" class="workspace-scroll">
   <div class="hub-settings-content">
    <HubInstaller button-target="#hub-install-action" @installed="$emit('installed')"/>
-   <Transition name="settings-page"><div v-show="!active" class="settings-grid" aria-label="Разделы настроек">
+   <form v-if="!active" class="settings-search" role="search" aria-label="Поиск по настройкам" @submit.prevent="openResult(results[0])">
+    <Search :size="17" aria-hidden="true" />
+    <input ref="searchInput" v-model="query" type="search" aria-label="Поиск по настройкам" placeholder="Поиск по настройкам" autocomplete="off" />
+    <button v-if="query" type="button" class="control icon-button" aria-label="Очистить поиск" @click="clearSearch"><X :size="15" aria-hidden="true" /></button>
+   </form>
+   <div v-if="!active && searching" aria-label="Результаты поиска">
+    <ul v-if="results.length" class="settings-results">
+     <li v-for="result in results" :key="('moduleId' in result ? result.moduleId : result.section) + ':' + result.target">
+      <button type="button" class="settings-result" @click="openResult(result)">
+       <span><strong>{{ result.title }}</strong><small>{{ result.category }}</small></span>
+       <ArrowRight :size="16" aria-hidden="true" />
+      </button>
+     </li>
+    </ul>
+    <p v-else class="settings-search-empty" role="status">Ничего не найдено</p>
+   </div>
+   <Transition name="settings-page"><div v-show="!active && !searching" class="settings-grid" aria-label="Разделы настроек">
     <button v-for="item in sections" :id="'settings-tile-'+item.id" :key="item.id" type="button" class="settings-tile" @click="open(item.id)">
      <component :is="item.icon" class="settings-tile-icon" :size="20" :stroke-width="1.75" aria-hidden="true"/>
      <span class="settings-tile-copy"><strong>{{item.title}}</strong><span :class="{'settings-status-error':item.id==='updates'&&update?.error}">{{descriptions[item.id]}}</span></span>
@@ -80,4 +123,49 @@ onScopeDispose(()=>document.removeEventListener('keydown',escape))
 @media(max-width:900px){.settings-grid{grid-template-columns:minmax(0,1fr)}.settings-tile{min-height:94px;padding:16px}}
 @media(max-width:800px){.hub-settings-header{padding:18px 16px;flex-wrap:wrap}.hub-settings-content{padding:18px 16px 24px}}
 @media(prefers-reduced-motion:reduce){.settings-page-enter-active,.settings-tile{transition:none}.settings-page-enter-from{transform:none}}
+.settings-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin-bottom: 14px;
+  padding: 0 7px 0 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+}
+.settings-search:focus-within { border-color: var(--color-accent); }
+.settings-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  outline: none;
+  color: var(--color-text-primary);
+}
+.settings-search input::-webkit-search-cancel-button { display: none; }
+.settings-search input::placeholder { color: var(--color-text-secondary); }
+.settings-results {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+}
+.settings-results li + li { border-top: 1px solid var(--color-border-subtle); }
+.settings-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-result:hover, .settings-result:focus-visible { background: var(--color-bg-hover); }
+.settings-result:focus-visible { outline: 1px solid var(--color-accent); outline-offset: -1px; }
+.settings-result strong, .settings-result small { display: block; overflow-wrap: anywhere; }
+.settings-result strong { font-weight: 500; }
+.settings-result small, .settings-result > svg, .settings-search-empty { color: var(--color-text-secondary); }
+.settings-result > svg { flex: none; }
+.settings-search-empty { padding: 12px 0; }
 </style>

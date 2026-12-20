@@ -26,7 +26,7 @@ onScopeDispose(()=>clearTimeout(reset))
           <h3>MODULE_SPEC.md</h3>
           <p>Контракт и API для разработки модулей с ИИ</p>
         </div>
-        <button type="button" class="control" :disabled="busy" @click="copySpec">
+        <button id="hub-copy-spec" type="button" class="control" :disabled="busy" @click="copySpec">
           <component :is="copied ? Check : Copy" :size="14" aria-hidden="true" />
           {{ busy ? 'Копирование…' : copied ? 'Файл скопирован' : 'Скопировать файл' }}
         </button>

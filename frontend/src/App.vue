@@ -4,6 +4,7 @@ import { Events } from '@wailsio/runtime'
 import { FolderOpen, Maximize, X } from 'lucide-vue-next'
 import { hideWindow, minimizeWindow, toggleMaximizeWindow } from './desktop'
 import { useModuleHub } from './modules/useModuleHub'
+import { revealSetting } from './modules/settingsSearch'
 import { moduleTabs, type ModuleTab } from './modules/navigation'
 import ModuleRemoval from './components/ModuleRemoval.vue'
 import type { ModuleManifest } from './modules/types'
@@ -30,6 +31,7 @@ const state = computed(() => selected.value ? states[selected.value.id] : undefi
 const tabs = computed(() => moduleTabs(selected.value))
 const tab = ref<ModuleTab>('Console')
 const hubOpen = ref(false)
+const settingsQuery = ref('')
 onScopeDispose(Events.On('module:archive-drop', () => { hubOpen.value = true }))
 const autoScroll = ref(true)
 const focused = ref(false)
@@ -57,6 +59,13 @@ function selectModule(id: string) {
   }
   hubOpen.value = false
 }
+async function openModuleSetting(id: string, target: string) {
+  if (!modules.value.some(module => module.id === id)) return
+  selectModule(id)
+  tab.value = 'Settings'
+  await nextTick()
+  revealSetting(target)
+}
 async function windowAction(action: () => Promise<void>) {
   try { await action() } catch (cause) { error.value = String(cause) }
 }
@@ -82,7 +91,7 @@ async function windowAction(action: () => Promise<void>) {
           <button type="button" class="control icon-button" aria-label="Скрыть предупреждения" @click="issues = []"><X :size="16" :stroke-width="1.75" aria-hidden="true" /></button>
         </div>
 
-        <HubSettings v-if="hubOpen" v-model="autoScroll" @installed="reloadModules" />
+        <HubSettings v-if="hubOpen" v-model="autoScroll" v-model:query="settingsQuery" :modules="modules" @module-setting="openModuleSetting" @installed="reloadModules" />
 
         <template v-else-if="selected && state">
           <div class="masthead-collapse" :inert="focused">

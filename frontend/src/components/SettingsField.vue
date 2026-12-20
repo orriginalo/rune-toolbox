@@ -41,7 +41,7 @@ function updateNumber(event: Event) {
 </script>
 
 <template>
-  <div class="setting-row">
+  <div :id="`module-field-${field.key}`" class="setting-row" tabindex="-1">
     <div class="setting-copy">
       <label :id="labelId" :for="field.type === 'select' && field.display === 'pills' ? undefined : id">{{ field.label }}</label>
       <p v-if="field.description" :id="hint">{{ field.description }}</p>

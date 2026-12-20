@@ -27,7 +27,7 @@ async function restart(){restarting.value=true;await action(()=>UpdateService.Re
   <h2 v-if="!embedded" id="update-heading" class="section-label">Обновления Toolbox</h2>
   <div v-if="!state" class="update-loading" role="status" aria-label="Загрузка настроек обновлений"></div>
   <template v-else>
-   <div class="update-overview">
+   <div id="hub-update-status" class="update-overview" tabindex="-1">
     <div><p class="update-version">Rune Toolbox <span>v{{ state.current }}</span></p><p class="update-status" role="status">{{ label }}</p></div>
     <div class="update-actions">
      <button v-if="state.phase==='ready'" class="control control-primary" :disabled="state.busy||restarting" @click="restart"><RotateCcw :size="14"/>{{ restarting?'Сохранение…':'Перезапустить и обновить' }}</button>

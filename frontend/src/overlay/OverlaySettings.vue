@@ -61,7 +61,7 @@ async function save() {
           <label>Панель виджетов</label>
           <p>Таймер, заметки и быстрые действия модулей</p>
         </div>
-        <button class="control" @click="OverlayService.Show()">
+        <button id="hub-open-overlay" class="control" @click="OverlayService.Show()">
           Открыть оверлей
         </button>
       </div>

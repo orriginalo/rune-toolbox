@@ -131,7 +131,7 @@
     text-decoration: none;
     opacity: 0;
     pointer-events: none;
-    transition: opacity var(--motion-normal) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+    transition: opacity 260ms ease-in-out, color var(--motion-fast) var(--motion-ease);
   }
   .titlebar-brand:hover .titlebar-author,
   .titlebar-brand:focus-within .titlebar-author { opacity: 1; pointer-events: auto; }

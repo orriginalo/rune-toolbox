@@ -140,12 +140,20 @@ onScopeDispose(()=>document.removeEventListener('keydown',escape))
   flex: 1;
   min-width: 0;
   min-height: 38px;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   outline: none;
   color: var(--color-text-primary);
 }
 .settings-search input::-webkit-search-cancel-button { display: none; }
 .settings-search input::placeholder { color: var(--color-text-secondary); }
 .settings-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   border: 1px solid var(--color-border-subtle);
   border-radius: 6px;
   background: var(--color-bg-surface);
@@ -158,6 +166,10 @@ onScopeDispose(()=>document.removeEventListener('keydown',escape))
   gap: 12px;
   width: 100%;
   padding: 10px 12px;
+  appearance: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   text-align: left;
   cursor: pointer;
 }
